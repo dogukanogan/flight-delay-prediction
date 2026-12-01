@@ -1,11 +1,34 @@
 # Flight Delay Prediction
 
-A CENG 480 machine learning project that uses historical flight records from Kaggle to predict whether a flight will be delayed.
+A CENG 480 project that studies cancellation risk, departure delay probability, and expected delay minutes for U.S. domestic flights. The prediction cutoff is 60 minutes before scheduled departure.
 
-## Planned approach
+## Getting started
 
-- Explore the data and prepare features such as airline, airport, and route.
-- Use logistic regression as a baseline and compare it with CatBoost, XGBoost, and LightGBM.
-- Evaluate the models on held-out flight records.
+Run from the repository root with Python 3.11 or later.
 
-The project is in the planning stage.
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m flight_delay_prediction check-config
+python -m unittest discover -s tests -v
+```
+
+The configuration check reads the study cutoff and split dates from `configs/data/study.toml`. The starter code uses only the Python standard library at runtime. Data ingestion, model training, and the demo will be implemented under the paths below.
+
+| Path | Purpose |
+| --- | --- |
+| `src/flight_delay_prediction/data/` and `features/` | Input data, dataset contracts, and cutoff-safe feature engineering |
+| `src/flight_delay_prediction/models/` and `evaluation/` | Training, inference, scoring, and model comparison |
+| `configs/data/` and `configs/models/` | Study settings and future experiment specifications |
+| `tests/` | Automated checks and future synthetic fixtures |
+| `notebooks/` | Exploratory analysis |
+| `app/` | Historical flight demo |
+| `reports/` | Results and figures selected for version control |
+| `data/` and `artifacts/` | Local inputs and generated outputs, ignored by Git |
+
+## Project plans
+
+- [Project blueprint](docs/PROJECT_BLUEPRINT.md)
+- [Doğukan’s work plan](docs/TASKS_DOGUKAN.md)
+- [Oğuz’s work plan](docs/TASKS_OGUZ.md)

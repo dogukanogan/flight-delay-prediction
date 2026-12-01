@@ -1,0 +1,20 @@
+# Local data, outputs, and credentials
+/data/
+/artifacts/
+.env
+.env.*
+.kaggle/
+kaggle.json
+.streamlit/secrets.toml
+
+# Python environments, builds, and caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
