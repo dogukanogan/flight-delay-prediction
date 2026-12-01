@@ -1,0 +1,14 @@
+# Dates are inclusive and refer to the scheduled origin-local service date.
+prediction_cutoff_minutes = 60
+
+[splits.train]
+start = 2019-01-01
+end = 2021-12-31
+
+[splits.validation]
+start = 2022-01-01
+end = 2022-12-31
+
+[splits.test]
+start = 2023-01-01
+end = 2023-08-31
