@@ -14,7 +14,7 @@ python -m flight_delay_prediction check-config
 python -m unittest discover -s tests -v
 ```
 
-The configuration check reads the study cutoff and split dates from `configs/data/study.toml`. The [Kaggle ingestion guide](docs/KAGGLE_INGESTION.md) shows how to stage the raw archive as monthly Parquet files. Model training and the demo will be implemented under the paths below.
+The configuration check reads the study cutoff and split dates from `configs/data/study.toml`. The [Kaggle ingestion guide](docs/KAGGLE_INGESTION.md) shows how to stage the raw archive as monthly Parquet files. The [Set A guide](docs/SET_A_SCHEDULE.md) shows how to build the schedule features. Model training and the demo will be implemented under the paths below.
 
 | Path | Purpose |
 | --- | --- |

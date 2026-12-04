@@ -22,6 +22,12 @@ def main() -> int:
     ingest.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     ingest.add_argument("--chunk-size", type=int, help="Maximum number of CSV rows per chunk.")
 
+    schedule = commands.add_parser("build-set-a", help="Build typed schedule-only features.")
+    schedule.add_argument("--staged", type=Path, required=True, help="Monthly Kaggle input directory.")
+    schedule.add_argument("--airports", type=Path, required=True, help="Airport reference Parquet.")
+    schedule.add_argument("--output", type=Path, required=True, help="New output directory.")
+    schedule.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
     args = parser.parse_args()
     try:
         study = load_study_config(args.config)
@@ -35,6 +41,16 @@ def main() -> int:
                 f"across {report['months_written']} months. Rejected {report['rows_rejected']:,} rows."
             )
             print(f"Report: {args.output / 'ingest_report.json'}")
+            return 0
+        if args.command == "build-set-a":
+            from .data.schedule import build_schedule_features
+
+            report = build_schedule_features(args.staged, args.airports, args.output, study)
+            print(
+                f"Read {report['rows_read']:,} rows. Wrote {report['rows_written']:,} features. "
+                f"Excluded {report['rows_excluded']:,} rows."
+            )
+            print(f"Report: {args.output / 'schedule_report.json'}")
             return 0
     except (OSError, ValueError, csv.Error, BadZipFile) as error:
         commands.choices[args.command].error(str(error))
