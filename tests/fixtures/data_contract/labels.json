@@ -1,0 +1,72 @@
+[
+  {
+    "flight_id": "2022-06-03|99001|9903|JFK|BOS|1400",
+    "cancelled": 1,
+    "departure_delay_minutes": 48,
+    "diverted": 0,
+    "cancellation_eligible": true,
+    "delay_eligible": false,
+    "delay_15_target": null,
+    "nonnegative_delay_target_minutes": null
+  },
+  {
+    "flight_id": "2021-12-31|99001|9901|JFK|BOS|2345",
+    "cancelled": 0,
+    "departure_delay_minutes": 14,
+    "diverted": 0,
+    "cancellation_eligible": true,
+    "delay_eligible": true,
+    "delay_15_target": 0,
+    "nonnegative_delay_target_minutes": 14
+  },
+  {
+    "flight_id": "2023-08-31|99001|9907|BOS|JFK|2005",
+    "cancelled": null,
+    "departure_delay_minutes": 12,
+    "diverted": null,
+    "cancellation_eligible": false,
+    "delay_eligible": false,
+    "delay_15_target": null,
+    "nonnegative_delay_target_minutes": null
+  },
+  {
+    "flight_id": "2022-12-31|99001|9905|BOS|JFK|1720",
+    "cancelled": 0,
+    "departure_delay_minutes": -6,
+    "diverted": 0,
+    "cancellation_eligible": true,
+    "delay_eligible": true,
+    "delay_15_target": 0,
+    "nonnegative_delay_target_minutes": 0
+  },
+  {
+    "flight_id": "2022-01-01|99001|9902|LAX|SFO|0030",
+    "cancelled": 0,
+    "departure_delay_minutes": 15,
+    "diverted": 0,
+    "cancellation_eligible": true,
+    "delay_eligible": true,
+    "delay_15_target": 1,
+    "nonnegative_delay_target_minutes": 15
+  },
+  {
+    "flight_id": "2023-01-01|99001|9906|LAX|SFO|1515",
+    "cancelled": 0,
+    "departure_delay_minutes": 31,
+    "diverted": 1,
+    "cancellation_eligible": true,
+    "delay_eligible": true,
+    "delay_15_target": 1,
+    "nonnegative_delay_target_minutes": 31
+  },
+  {
+    "flight_id": "2022-06-04|99001|9904|LAX|SFO|1130",
+    "cancelled": 0,
+    "departure_delay_minutes": null,
+    "diverted": 0,
+    "cancellation_eligible": true,
+    "delay_eligible": false,
+    "delay_15_target": null,
+    "nonnegative_delay_target_minutes": null
+  }
+]
