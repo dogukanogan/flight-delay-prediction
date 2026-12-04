@@ -1,27 +1,43 @@
-"""Command-line entry point for project checks."""
+"""Command-line entry point for building data and checking study settings."""
 
 import argparse
+import csv
 from pathlib import Path
+from zipfile import BadZipFile
 
 from .data.study import load_study_config
+
+DEFAULT_CONFIG = Path("configs/data/study.toml")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     check_config = commands.add_parser("check-config", help="Validate the study settings.")
-    check_config.add_argument(
-        "--config",
-        type=Path,
-        default=Path("configs/data/study.toml"),
-        help="Path to the study TOML file.",
-    )
-    args = parser.parse_args()
+    check_config.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
+    ingest = commands.add_parser("ingest-kaggle", help="Stage a Kaggle ZIP as monthly Parquet.")
+    ingest.add_argument("--archive", type=Path, required=True, help="Path to the Kaggle ZIP.")
+    ingest.add_argument("--output", type=Path, required=True, help="New output directory.")
+    ingest.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    ingest.add_argument("--chunk-size", type=int, help="Maximum number of CSV rows per chunk.")
+
+    args = parser.parse_args()
     try:
         study = load_study_config(args.config)
-    except (OSError, ValueError) as error:
-        check_config.error(str(error))
+        if args.command == "ingest-kaggle":
+            from .data.kaggle import DEFAULT_CHUNK_SIZE, ingest_kaggle
+
+            chunk_size = DEFAULT_CHUNK_SIZE if args.chunk_size is None else args.chunk_size
+            report = ingest_kaggle(args.archive, args.output, study, chunk_size)
+            print(
+                f"Read {report['rows_read']:,} rows. Wrote {report['rows_written']:,} rows "
+                f"across {report['months_written']} months. Rejected {report['rows_rejected']:,} rows."
+            )
+            print(f"Report: {args.output / 'ingest_report.json'}")
+            return 0
+    except (OSError, ValueError, csv.Error, BadZipFile) as error:
+        commands.choices[args.command].error(str(error))
 
     print(f"Prediction cutoff is {study.cutoff_minutes} minutes before departure.")
     for name, window in study.splits.items():
