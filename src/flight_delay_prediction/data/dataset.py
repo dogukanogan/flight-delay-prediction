@@ -1,0 +1,50 @@
+"""Load matched Set A features and labels. The test split is opt-in."""
+
+import json
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+
+DEVELOPMENT_SPLITS = ("train", "validation")
+ALL_SPLITS = DEVELOPMENT_SPLITS + ("test",)
+
+
+def load_split(features: Path, labels: Path, split: str, allow_holdout: bool = False) -> pa.Table:
+    """Return features joined one-to-one with labels for one split.
+
+    The January-August 2023 holdout is reserved for the frozen evaluation, so
+    the test split requires allow_holdout=True.
+    """
+    if split not in ALL_SPLITS:
+        raise ValueError(f"Unknown split {split!r}.")
+    if split == "test" and not allow_holdout:
+        raise PermissionError("The test split is reserved for the frozen final evaluation.")
+
+    tables = []
+    for path in sorted(features.glob(f"split={split}/service_month=*/features.parquet")):
+        label_path = labels / path.relative_to(features).with_name("labels.parquet")
+        feature_table = _sorted(pq.read_table(path))
+        label_table = _sorted(pq.read_table(label_path))
+        if not feature_table.column("flight_id").equals(label_table.column("flight_id")):
+            raise ValueError(f"{path}: feature and label flight IDs differ.")
+        for name in label_table.column_names[1:]:
+            feature_table = feature_table.append_column(name, label_table.column(name))
+        tables.append(feature_table)
+    if not tables:
+        raise ValueError(f"No {split} partitions found in {features}.")
+    return pa.concat_tables(tables)
+
+
+def load_development(features: Path, labels: Path) -> pa.Table:
+    """Return train and validation rows only."""
+    return pa.concat_tables(load_split(features, labels, split) for split in DEVELOPMENT_SPLITS)
+
+
+def read_manifest(labels: Path) -> dict:
+    return json.loads((labels / "manifest.json").read_text(encoding="utf-8"))
+
+
+def _sorted(table: pa.Table) -> pa.Table:
+    return table.take(pc.sort_indices(table, [("flight_id", "ascending")]))
