@@ -181,9 +181,13 @@ def _airport_timezones(source) -> dict[str, ZoneInfo]:
     return zones
 
 
-def _build_month(raw, month, zones, study, exclude):
-    # Group the full raw rows before projecting features. A conflict in the
-    # outcomes also disqualifies the key for the later label join.
+def resolve_source_rows(raw, month, exclude):
+    """Yield one (key, source_index, row) per valid, unconflicted flight key.
+
+    Shared by the feature and label builders so both tables apply identical
+    key, duplicate, and conflict rules. Rows for a conflicting key (including
+    conflicts in outcome fields) are all excluded.
+    """
     groups = defaultdict(list)
     for index, row in enumerate(raw, 1):
         try:
@@ -196,18 +200,22 @@ def _build_month(raw, month, zones, study, exclude):
             continue
         groups[key].append(index)
 
-    features = defaultdict(list)
     for key, indexes in groups.items():
         first, *repeated = indexes
         row = raw[first - 1]
-        flight_id = key.flight_id
         if any(raw[index - 1] != row for index in repeated):
             for index in indexes:
-                exclude(index, flight_id, "conflicting_flight_key")
+                exclude(index, key.flight_id, "conflicting_flight_key")
             continue
         for index in repeated:
-            exclude(index, flight_id, "identical_duplicate")
+            exclude(index, key.flight_id, "identical_duplicate")
+        yield key, first, row
 
+
+def _build_month(raw, month, zones, study, exclude):
+    features = defaultdict(list)
+    for key, first, row in resolve_source_rows(raw, month, exclude):
+        flight_id = key.flight_id
         split = study.split_for(key.service_date)
         if split is None:
             exclude(first, flight_id, "outside_study_window")
