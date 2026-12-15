@@ -28,6 +28,12 @@ def main() -> int:
     schedule.add_argument("--output", type=Path, required=True, help="New output directory.")
     schedule.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
+    labels = commands.add_parser("build-labels", help="Build typed labels matched to Set A features.")
+    labels.add_argument("--staged", type=Path, required=True, help="Monthly Kaggle input directory.")
+    labels.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
+    labels.add_argument("--output", type=Path, required=True, help="New output directory.")
+    labels.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
     args = parser.parse_args()
     try:
         study = load_study_config(args.config)
@@ -51,6 +57,13 @@ def main() -> int:
                 f"Excluded {report['rows_excluded']:,} rows."
             )
             print(f"Report: {args.output / 'schedule_report.json'}")
+            return 0
+        if args.command == "build-labels":
+            from .data.labels import build_labels
+
+            report = build_labels(args.staged, args.features, args.output, study)
+            print(f"Wrote {report['rows_written']:,} label rows matching the features.")
+            print(f"Manifest: {args.output / 'manifest.json'}")
             return 0
     except (OSError, ValueError, csv.Error, BadZipFile) as error:
         commands.choices[args.command].error(str(error))
