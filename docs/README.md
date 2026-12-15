@@ -1,11 +1,5 @@
-# Flight Delay Prediction
+# Flight Delay Prediction Documentation
 
-A CENG 480 machine learning project that uses historical flight records from Kaggle to predict whether a flight will be delayed.
+The [unified project plan](PROJECT_BLUEPRINT.md) contains the current status, complete roadmap, dataset and model design, and handoff for continuing the project.
 
-## Planned approach
-
-- Explore the data and prepare features such as airline, airport, and route.
-- Use logistic regression as a baseline and compare it with CatBoost, XGBoost, and LightGBM.
-- Evaluate the models on held-out flight records.
-
-The project is in the planning stage.
+Use the [schedule data contract](SCHEDULE_DATA_CONTRACT.md) and [baseline evaluation protocol](BASELINE_EVALUATION_PROTOCOL.md) for implementation details. The [Kaggle ingestion guide](KAGGLE_INGESTION.md) and [Set A schedule guide](SET_A_SCHEDULE.md) describe the commands already in the repository.

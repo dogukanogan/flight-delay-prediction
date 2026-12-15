@@ -27,8 +27,6 @@ The configuration check reads the study cutoff and split dates from `configs/dat
 | `reports/` | Results and figures selected for version control |
 | `data/` and `artifacts/` | Local inputs and generated outputs, ignored by Git |
 
-## Project plans
+## Project plan
 
-- [Project blueprint](docs/PROJECT_BLUEPRINT.md)
-- [Doğukan’s work plan](docs/TASKS_DOGUKAN.md)
-- [Oğuz’s work plan](docs/TASKS_OGUZ.md)
+Read the [unified project plan](docs/PROJECT_BLUEPRINT.md) for the current status, data and evaluation rules, remaining work, and completion criteria.
