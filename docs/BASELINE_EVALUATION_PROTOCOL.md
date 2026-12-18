@@ -19,7 +19,7 @@ For the first logistic baseline, use L2 regularization with C = 1 and natural cl
 | Window | Allowed use |
 | --- | --- |
 | January 2019–December 2021 | Fit preprocessing, prevalence and median constants, logistic and linear baselines, and boosted models. Use chronological folds inside training when extra development runs are needed. |
-| January–June 2022 | Select feature sets and model configurations using AP or MAE. Start with CatBoost and LightGBM when the Set A baselines are reproducible. |
+| January–June 2022 | Select feature sets and model configurations using AP or MAE. Start with CatBoost, LightGBM, and XGBoost when the Set A baselines are reproducible. |
 | July–September 2022 | Fit a sigmoid probability calibrator per selected classifier when there are enough examples of both classes. Keep the uncalibrated scores available for comparison. |
 | October–December 2022 | Compare calibrated and uncalibrated scores using Brier score. For the chosen probability output, select the threshold with the highest F1 on this window. Break threshold ties by choosing the higher threshold. |
 | January–August 2023 | Score the frozen comparison on the holdout at its natural prevalence. Compute the agreed metrics and slices using the frozen predictions. |
