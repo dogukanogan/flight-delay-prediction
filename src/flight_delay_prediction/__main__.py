@@ -34,6 +34,14 @@ def main() -> int:
     labels.add_argument("--output", type=Path, required=True, help="New output directory.")
     labels.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
+    baselines = commands.add_parser(
+        "train-baselines", help="Fit Set A baselines on train and score validation."
+    )
+    baselines.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
+    baselines.add_argument("--labels", type=Path, required=True, help="Label directory with manifest.json.")
+    baselines.add_argument("--output", type=Path, required=True, help="New output directory.")
+    baselines.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
     args = parser.parse_args()
     try:
         study = load_study_config(args.config)
@@ -64,6 +72,14 @@ def main() -> int:
             report = build_labels(args.staged, args.features, args.output, study)
             print(f"Wrote {report['rows_written']:,} label rows matching the features.")
             print(f"Manifest: {args.output / 'manifest.json'}")
+            return 0
+        if args.command == "train-baselines":
+            from .models.train_baselines import run_baselines
+
+            manifest = run_baselines(args.features, args.labels, args.output)
+            for task, summary in manifest["tasks"].items():
+                print(f"{task}: {summary['train_eligible_count']:,} training rows")
+            print(f"Metrics: {args.output / 'metrics.json'}")
             return 0
     except (OSError, ValueError, csv.Error, BadZipFile) as error:
         commands.choices[args.command].error(str(error))
