@@ -20,7 +20,7 @@ You own experiment design, model training, tuning, final evaluation, explanation
 
 ## O3 · Week 3 · Implement boosted models and run pilot ablations
 
-- [ ] Train CatBoost and LightGBM for cancellation, conditional delay classification, and conditional delay regression. Add XGBoost after the first two families run through the same workflow.
+- [ ] Train CatBoost, LightGBM, and XGBoost for cancellation, conditional delay classification, and conditional delay regression through one shared workflow. XGBoost is a required fourth method alongside the linear baselines.
 - [ ] Load Sets B and C and compare matched validation cohorts across feature sets. Inspect missing-weather behavior, class imbalance, and runtime. Log any training subsampling and compare data membership with Doğukan.
 - [ ] Build reusable metrics for classifiers and regression. Add an inference interface with saved preprocessing, model metadata, and a fixture that the UI can use independently.
 

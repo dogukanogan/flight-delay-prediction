@@ -103,7 +103,7 @@ The original six-week plan uses two three-week sprints measured from kickoff. Th
 | **Sprint 1 · Set A features · Complete** | Reproducible ZIP ingestion and normalized monthly schedule features with unique keys, UTC cutoff, split counts, and one documented exclusion. |
 | **Sprint 1 · Publish Set A labels · Next, #12** | Run the label builder against real staged data. Publish matched feature/label partitions, a manifest, and a development loading example. Demonstrate that all three tasks have usable 2019–2022 labels. |
 | **Sprint 1 · Schedule-only baselines** | Implement training and evaluation entry points for all three tasks. Run a small smoke test and produce reproducible validation metrics and a run manifest for the real Set A data. |
-| **Sprint 1 · Enriched features and boosted pilot** | Build B and C, pass point-in-time checks, record coverage, and run CatBoost and LightGBM on development data. Produce a matched A–C validation comparison or document the remaining enrichment blocker. |
+| **Sprint 1 · Enriched features and boosted pilot** | Build B and C, pass point-in-time checks, record coverage, and run CatBoost, LightGBM, and XGBoost on development data. Produce a matched A–C validation comparison or document the remaining enrichment blocker. |
 | **Sprint 2 · Tune and freeze** | Complete coverage and compatibility audits, select model configurations using 2022 data, resolve whether D is viable, and freeze the experiment before final scoring. |
 | **Sprint 2 · Final evaluation and explanations** | Score the frozen January–August 2023 holdout once for the planned comparison. Archive predictions, report subgroup results and data limitations, and generate SHAP examples. Document reasons for any later rerun. |
 | **Sprint 2 · Demo and submission** | Deliver versioned inference, a working Streamlit historical replay, setup and data acquisition instructions, final report, figures, slides, and a clean-checkout reproducibility check. |
@@ -123,11 +123,11 @@ The original six-week plan uses two three-week sprints measured from kickoff. Th
 
 | Task | Baselines | Boosted models | Primary metric |
 | --- | --- | --- | --- |
-| Cancellation | Training prevalence for probability scores, majority class for hard decisions, and L2 logistic regression | CatBoost and LightGBM | Average precision (AP) |
-| Delay of at least 15 minutes | Task-specific prevalence and majority class, and L2 logistic regression | CatBoost and LightGBM | AP |
-| Nonnegative delay minutes | Training median and ordinary least-squares regression | CatBoost and LightGBM | Mean absolute error (MAE) in minutes |
+| Cancellation | Training prevalence for probability scores, majority class for hard decisions, and L2 logistic regression | CatBoost, LightGBM, and XGBoost | Average precision (AP) |
+| Delay of at least 15 minutes | Task-specific prevalence and majority class, and L2 logistic regression | CatBoost, LightGBM, and XGBoost | AP |
+| Nonnegative delay minutes | Training median and ordinary least-squares regression | CatBoost, LightGBM, and XGBoost | Mean absolute error (MAE) in minutes |
 
-Use `C=1` and natural prevalence for the initial logistic regressions. For the linear baselines, use one-hot encoding that tolerates unseen categories, training-only median imputation and scaling, and a documented rule for numeric columns with no finite training values. Use squared-error objectives for conditional-mean regression comparisons and clip predictions at zero. Report the median baseline as the MAE reference. XGBoost, Optuna, MLflow, and a broader search are optional after the core results reproduce.
+Use `C=1` and natural prevalence for the initial logistic regressions. For the linear baselines, use one-hot encoding that tolerates unseen categories, training-only median imputation and scaling, and a documented rule for numeric columns with no finite training values. Use squared-error objectives for conditional-mean regression comparisons and clip predictions at zero. Report the median baseline as the MAE reference. The study proposes four methods: logistic or linear regression, CatBoost, LightGBM, and XGBoost. All three boosted families run through the same workflow, feature sets, and tuning budget. Optuna, MLflow, and a broader search are optional after the core results reproduce.
 
 ### Development and freeze
 
@@ -212,6 +212,6 @@ To continue from this handoff, check the current GitHub issues and the local bra
 
 - Rebollo and Balakrishnan on temporal and network departure-delay prediction. [Transportation Research Part C](https://doi.org/10.1016/j.trc.2014.04.007)
 - Choi et al. on weather-based airline delay prediction and class imbalance. [IEEE DASC](https://doi.org/10.1109/DASC.2016.7777956)
-- The proposed boosting methods. [CatBoost](https://proceedings.neurips.cc/paper_files/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html), [LightGBM](https://papers.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html), [XGBoost](https://doi.org/10.1145/2939672.2939785)
+- The proposed boosting methods, all three required. [CatBoost](https://proceedings.neurips.cc/paper_files/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html), [LightGBM](https://papers.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html), [XGBoost](https://doi.org/10.1145/2939672.2939785)
 - Lundberg and Lee on model attribution. [SHAP](https://proceedings.neurips.cc/paper_files/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html)
 - Saito and Rehmsmeier on precision-recall evaluation for imbalanced classes. [PLOS ONE](https://doi.org/10.1371/journal.pone.0118432)
