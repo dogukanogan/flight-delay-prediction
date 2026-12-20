@@ -9,10 +9,14 @@ description = "CENG 480 flight delay and cancellation prediction project"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "catboost>=1.2",
+    "lightgbm>=4.5",
     "numpy>=2",
+    "optuna>=4",
     "pandas>=2.2",
     "pyarrow>=18",
     "scikit-learn>=1.5",
+    "xgboost>=2.1",
 ]
 
 [tool.setuptools.packages.find]

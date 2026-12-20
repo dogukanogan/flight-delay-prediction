@@ -42,6 +42,18 @@ def main() -> int:
     baselines.add_argument("--output", type=Path, required=True, help="New output directory.")
     baselines.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
+    boosted = commands.add_parser(
+        "train-boosted", help="Tune and fit CatBoost, LightGBM, and XGBoost on Set A."
+    )
+    boosted.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
+    boosted.add_argument("--labels", type=Path, required=True, help="Label directory with manifest.json.")
+    boosted.add_argument("--output", type=Path, required=True, help="New output directory.")
+    boosted.add_argument("--baselines", type=Path, help="Baseline run directory to compare against.")
+    boosted.add_argument("--trials", type=int, default=12, help="Optuna trials per family and task.")
+    boosted.add_argument("--tune-rows", type=int, default=300_000, help="Training rows used while tuning.")
+    boosted.add_argument("--seed", type=int, default=42)
+    boosted.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
     args = parser.parse_args()
     try:
         study = load_study_config(args.config)
@@ -79,6 +91,18 @@ def main() -> int:
             manifest = run_baselines(args.features, args.labels, args.output)
             for task, summary in manifest["tasks"].items():
                 print(f"{task}: {summary['train_eligible_count']:,} training rows")
+            print(f"Metrics: {args.output / 'metrics.json'}")
+            return 0
+        if args.command == "train-boosted":
+            from .models.train_boosted import run_boosted
+
+            manifest = run_boosted(
+                args.features, args.labels, args.output, args.trials, args.tune_rows,
+                args.seed, args.baselines,
+            )
+            for task, summary in manifest["tasks"].items():
+                print(f"{task}: {summary['train_eligible_count']:,} training rows, "
+                      f"{summary['trials_per_family']} trials per family")
             print(f"Metrics: {args.output / 'metrics.json'}")
             return 0
     except (OSError, ValueError, csv.Error, BadZipFile) as error:

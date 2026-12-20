@@ -1,23 +1,17 @@
 import json
-import random
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
-import pyarrow as pa
 import pyarrow.parquet as pq
 
-from flight_delay_prediction.data.labels import build_labels
-from flight_delay_prediction.data.schedule import build_schedule_features
-from flight_delay_prediction.data.study import load_study_config
 from flight_delay_prediction.evaluation.metrics import classification_metrics, regression_metrics
 from flight_delay_prediction.models.baselines import ConstantClassifier, MedianRegressor
 from flight_delay_prediction.models.train_baselines import run_baselines
 
-from data.test_schedule import flight
+from .synthetic import build_dataset
 
-ROOT = Path(__file__).resolve().parents[2]
 
 
 class MetricTests(unittest.TestCase):
@@ -59,39 +53,7 @@ class RunBaselinesTests(unittest.TestCase):
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
         self.directory = Path(workspace.name)
-        self.staged = self.directory / "staged"
-        self.staged.mkdir()
-        (self.staged / "ingest_report.json").write_text(json.dumps({"archive_sha256": "abc"}))
-        airports = self.directory / "airports.parquet"
-        pq.write_table(pa.table({
-            "iata_code": ["JFK", "LAX"],
-            "iana_timezone": ["America/New_York", "America/Los_Angeles"],
-        }), airports)
-        rng = random.Random(7)
-
-        def month(label, day, count, start):
-            rows = []
-            for number in range(start, start + count):
-                cancelled = rng.random() < 0.15
-                rows.append(flight(
-                    f"{label}-{day}", str(number), f"{rng.randrange(6, 22):02d}00",
-                    ORIGIN=rng.choice(["JFK", "LAX"]), DEST=rng.choice(["BOS", "SFO", "ORD"]),
-                    CANCELLED="1" if cancelled else "0",
-                    DEP_DELAY=None if cancelled and rng.random() < 0.5 else str(rng.choice([-5, 0, 3, 14, 15, 40, 90])),
-                    DISTANCE=str(rng.choice([187, 2475, 740])),
-                ))
-            partition = self.staged / f"service_month={label}"
-            partition.mkdir()
-            pq.write_table(pa.Table.from_pylist(rows), partition / "flights.parquet")
-
-        month("2021-12", "15", 300, 1)
-        month("2022-01", "15", 150, 1000)
-        month("2023-02", "15", 50, 2000)
-        study = load_study_config(ROOT / "configs/data/study.toml")
-        self.features = self.directory / "features"
-        self.labels = self.directory / "labels"
-        build_schedule_features(self.staged, airports, self.features, study)
-        build_labels(self.staged, self.features, self.labels, study)
+        self.features, self.labels = build_dataset(self.directory)
 
     def test_end_to_end_run_scores_validation_only(self):
         output = self.directory / "run"
