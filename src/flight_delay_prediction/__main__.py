@@ -49,6 +49,10 @@ def main() -> int:
     boosted.add_argument("--labels", type=Path, required=True, help="Label directory with manifest.json.")
     boosted.add_argument("--output", type=Path, required=True, help="New output directory.")
     boosted.add_argument("--baselines", type=Path, help="Baseline run directory to compare against.")
+    boosted.add_argument("--weather-features", type=Path,
+                         help="Set B directory from build-set-b. Trains on feature set B instead of A.")
+    boosted.add_argument("--families", nargs="+", choices=("catboost", "lightgbm", "xgboost"),
+                         default=("catboost", "lightgbm", "xgboost"), help="Model families to run.")
     boosted.add_argument("--trials", type=int, default=12, help="Optuna trials per family and task.")
     boosted.add_argument("--tune-rows", type=int, default=300_000, help="Training rows used while tuning.")
     boosted.add_argument("--seed", type=int, default=42)
@@ -64,6 +68,16 @@ def main() -> int:
     set_b.add_argument("--max-age-minutes", type=int, default=360)
     set_b.add_argument("--stale-after-minutes", type=int, default=120)
     set_b.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
+    compare = commands.add_parser(
+        "compare-runs", help="Compare two boosted runs on the same validation flights."
+    )
+    compare.add_argument("--a", type=Path, required=True, help="Reference run directory.")
+    compare.add_argument("--b", type=Path, required=True, help="Run directory to compare with it.")
+    compare.add_argument("--output", type=Path, required=True, help="New output directory.")
+    compare.add_argument("--bootstrap", type=int, default=100, help="Day-level bootstrap resamples.")
+    compare.add_argument("--seed", type=int, default=42)
+    compare.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
     args = parser.parse_args()
     try:
@@ -109,7 +123,7 @@ def main() -> int:
 
             manifest = run_boosted(
                 args.features, args.labels, args.output, args.trials, args.tune_rows,
-                args.seed, args.baselines,
+                args.seed, args.baselines, families=tuple(args.families), weather=args.weather_features,
             )
             for task, summary in manifest["tasks"].items():
                 print(f"{task}: {summary['train_eligible_count']:,} training rows, "
@@ -128,6 +142,16 @@ def main() -> int:
                 f"destination {report['destination_matched']:,}, both {report['both_matched']:,}."
             )
             print(f"Report: {args.output / 'weather_report.json'}")
+            return 0
+        if args.command == "compare-runs":
+            from .evaluation.compare import compare_runs
+
+            result = compare_runs(args.a, args.b, args.output, args.bootstrap, args.seed)
+            for row in result["rows"]:
+                print(f"{row['task']:14} {row['family']:9} {row['window']:24} "
+                      f"{row['metric']:3} {row['a']:.4f} -> {row['b']:.4f} ({row['difference']:+.4f})"
+                      + (f" CI [{row['ci_low']:+.4f}, {row['ci_high']:+.4f}]" if row.get("ci_low") is not None else ""))
+            print(f"Comparison: {args.output / 'comparison.json'}")
             return 0
     except (OSError, ValueError, csv.Error, BadZipFile) as error:
         commands.choices[args.command].error(str(error))

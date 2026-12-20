@@ -18,7 +18,7 @@ import pyarrow.parquet as pq
 import sklearn
 import xgboost
 
-from ..data.dataset import load_split
+from ..data.dataset import attach_weather, load_split
 from ..evaluation.metrics import classification_metrics, regression_metrics
 from .baselines import TASKS, model_inputs
 from .boosted import FAMILIES, BoostedEncoder, make_model, predict, suggest_params
@@ -34,6 +34,7 @@ WINDOWS = {
 def run_boosted(
     features: Path, labels: Path, output: Path, trials: int = 12, tune_rows: int = 300_000,
     seed: int = 42, baselines: Path | None = None, families: tuple[str, ...] = FAMILIES,
+    weather: Path | None = None,
 ) -> dict:
     """Tune each family with the same Optuna budget, refit on all training rows, score 2022."""
     if output.exists() or output.is_symlink():
@@ -43,8 +44,16 @@ def run_boosted(
         raise ValueError(f"{labels} has no manifest.json. Build it with build-labels.")
     optuna.logging.set_verbosity(optuna.logging.WARNING)
 
-    train = load_split(features, labels, "train").to_pandas()
-    validation = load_split(features, labels, "validation").to_pandas()
+    train_table = load_split(features, labels, "train")
+    validation_table = load_split(features, labels, "validation")
+    extra: list[str] = []
+    weather_report = None
+    if weather is not None:
+        train_table, extra = attach_weather(train_table, weather, "train")
+        validation_table, _ = attach_weather(validation_table, weather, "validation")
+        weather_report = json.loads((weather / "weather_report.json").read_text(encoding="utf-8"))
+    train, validation = train_table.to_pandas(), validation_table.to_pandas()
+    del train_table, validation_table
     validation["service_date"] = pd.to_datetime(validation["service_date"])
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -55,10 +64,10 @@ def run_boosted(
         for name, task in TASKS.items():
             fit_rows = train[train[task["eligible"]]]
             score_rows = validation[validation[task["eligible"]]]
-            fit_inputs, score_inputs = model_inputs(fit_rows), model_inputs(score_rows)
+            fit_inputs, score_inputs = _inputs(fit_rows, extra), _inputs(score_rows, extra)
             y_fit = fit_rows[task["target"]].to_numpy()
             y_score = score_rows[task["target"]].to_numpy()
-            encoder = BoostedEncoder().fit(fit_inputs)
+            encoder = BoostedEncoder(tuple(extra)).fit(fit_inputs)
             selection = (score_rows["service_date"] <= SELECTION_END).to_numpy()
 
             tune_index = np.random.default_rng(seed).permutation(len(fit_rows))[:tune_rows]
@@ -112,7 +121,15 @@ def run_boosted(
             },
             "dataset": {"features": features.name, "labels": labels.name,
                         "label_manifest_sha256": _sha256(manifest_path)},
-            "feature_set": "A", "seed": seed, "holdout_used": False,
+            "feature_set": "B" if weather is not None else "A",
+            "weather": None if weather_report is None else {
+                "directory": weather.name,
+                "weather_sha256": weather_report["weather_sha256"],
+                "report_lag_minutes": weather_report["report_lag_minutes"],
+                "max_age_minutes": weather_report["max_age_minutes"],
+                "model_input_count": len(extra),
+            },
+            "seed": seed, "holdout_used": False,
             "tuning": {
                 "sampler": "TPE", "trials_per_family": trials, "tuning_rows_max": tune_rows,
                 "tuning_fit_split": "train (random sample)",
@@ -120,12 +137,21 @@ def run_boosted(
                 "selection_window": "validation service dates through 2022-06-30",
             },
             "windows": WINDOWS,
-            "encoding": "carrier, origin, destination categorical; HHMM as minute of day",
+            "encoding": "carrier, origin, destination categorical; HHMM as minute of day; "
+                        "weather columns numeric with missing values left as NaN",
             "tasks": tasks,
         }
         (result / "metrics.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         result.rename(output)
     return manifest
+
+
+def _inputs(frame: pd.DataFrame, extra: list[str]) -> pd.DataFrame:
+    """The allowlisted Set A inputs plus any Set B columns."""
+    inputs = model_inputs(frame)
+    for name in extra:
+        inputs[name] = frame[name].to_numpy(dtype=float)
+    return inputs
 
 
 def _tune(family, kind, frames, y_tune, y_score, selection, trials, seed) -> dict:

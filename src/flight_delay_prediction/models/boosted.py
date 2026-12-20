@@ -17,6 +17,9 @@ class BoostedEncoder:
     of the same allowlisted input.
     """
 
+    def __init__(self, extra_columns: tuple[str, ...] = ()):
+        self.extra_columns = tuple(extra_columns)
+
     def fit(self, inputs: pd.DataFrame) -> "BoostedEncoder":
         self.levels_ = {name: sorted(inputs[name].astype(str).unique()) for name in CATEGORICAL}
         return self
@@ -34,6 +37,8 @@ class BoostedEncoder:
         frame["minute_of_day"] = hhmm.str[:2].astype(int) * 60 + hhmm.str[2:].astype(int)
         frame["scheduled_elapsed_minutes"] = inputs["scheduled_elapsed_minutes"].astype(float)
         frame["distance_miles"] = inputs["distance_miles"].astype(float)
+        for name in self.extra_columns:  # numeric Set B columns, missing values stay NaN
+            frame[name] = inputs[name].astype(float)
         return frame
 
 

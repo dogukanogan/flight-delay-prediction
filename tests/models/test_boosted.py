@@ -7,6 +7,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 from flight_delay_prediction.models.boosted import FAMILIES, BoostedEncoder
+from flight_delay_prediction.evaluation.compare import compare_runs
 from flight_delay_prediction.models.train_baselines import run_baselines
 from flight_delay_prediction.models.train_boosted import run_boosted
 
@@ -68,6 +69,41 @@ class RunBoostedTests(unittest.TestCase):
 
         with self.assertRaises(FileExistsError):
             run_boosted(self.features, self.labels, output, trials=1)
+
+
+class FeatureSetComparisonTests(unittest.TestCase):
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.directory = Path(workspace.name)
+        self.features, self.labels, self.weather = build_dataset(self.directory, MONTHS, with_weather=True)
+
+    def test_set_b_run_matches_set_a_flights_and_compares(self):
+        a = self.directory / "run-a"
+        b = self.directory / "run-b"
+        run_boosted(self.features, self.labels, a, trials=1, tune_rows=150, seed=3)
+        manifest = run_boosted(self.features, self.labels, b, trials=1, tune_rows=150, seed=3, weather=self.weather)
+        self.assertEqual(manifest["feature_set"], "B")
+        self.assertEqual(manifest["weather"]["report_lag_minutes"], 0)
+        self.assertGreater(manifest["weather"]["model_input_count"], 20)
+        self.assertEqual(json.loads((a / "metrics.json").read_text())["feature_set"], "A")
+
+        result = compare_runs(a, b, self.directory / "comparison", bootstrap=5, seed=1)
+        self.assertEqual((result["feature_set_a"], result["feature_set_b"]), ("A", "B"))
+        aside = [row for row in result["rows"] if row["window"] == "aside_2022_jul_dec"]
+        self.assertEqual(len(aside), 9)
+        self.assertTrue(all("ci_low" in row and row["ci_low"] <= row["ci_high"] for row in aside))
+        first = next(row for row in result["rows"] if row["task"] == "delay_15")
+        self.assertAlmostEqual(first["difference"], first["b"] - first["a"])
+        with self.assertRaises(FileExistsError):
+            compare_runs(a, b, self.directory / "comparison")
+
+    def test_weather_that_does_not_match_the_features_is_rejected(self):
+        from flight_delay_prediction.data.dataset import attach_weather, load_split
+
+        table = load_split(self.features, self.labels, "train")
+        with self.assertRaisesRegex(ValueError, "No validation weather|do not match"):
+            attach_weather(table.slice(1), self.weather, "train")
 
 
 if __name__ == "__main__":
