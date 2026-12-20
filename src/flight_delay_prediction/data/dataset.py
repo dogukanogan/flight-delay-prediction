@@ -48,3 +48,30 @@ def read_manifest(labels: Path) -> dict:
 
 def _sorted(table: pa.Table) -> pa.Table:
     return table.take(pc.sort_indices(table, [("flight_id", "ascending")]))
+
+
+def weather_inputs(weather: Path) -> list[str]:
+    """Names of the Set B columns that may be model inputs, from the weather report."""
+    report = json.loads((weather / "weather_report.json").read_text(encoding="utf-8"))
+    return list(report["model_inputs"])
+
+
+def attach_weather(table: pa.Table, weather: Path, split: str) -> tuple[pa.Table, list[str]]:
+    """Append the Set B model inputs, cast to float64, to a joined feature and label table.
+
+    Rows are matched on flight_id. Every flight must have exactly one weather row.
+    """
+    names = weather_inputs(weather)
+    parts = [
+        pq.read_table(path, columns=["flight_id", *names])
+        for path in sorted(weather.glob(f"split={split}/service_month=*/weather.parquet"))
+    ]
+    if not parts:
+        raise ValueError(f"No {split} weather partitions found in {weather}.")
+    extra = _sorted(pa.concat_tables(parts))
+    base = _sorted(table)
+    if not base.column("flight_id").equals(extra.column("flight_id")):
+        raise ValueError(f"{split}: weather flight IDs do not match the feature flight IDs.")
+    for name in names:
+        base = base.append_column(name, extra.column(name).cast(pa.float64()))
+    return base, names
