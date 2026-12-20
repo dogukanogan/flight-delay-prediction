@@ -54,6 +54,17 @@ def main() -> int:
     boosted.add_argument("--seed", type=int, default=42)
     boosted.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
+    set_b = commands.add_parser("build-set-b", help="Join cutoff-safe weather to the Set A features.")
+    set_b.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
+    set_b.add_argument("--airports", type=Path, required=True, help="Airport reference Parquet.")
+    set_b.add_argument("--weather", type=Path, required=True, help="Airport hourly weather Parquet.")
+    set_b.add_argument("--output", type=Path, required=True, help="New output directory.")
+    set_b.add_argument("--report-lag-minutes", type=int, default=0,
+                       help="Extra delay between an observation time and its availability.")
+    set_b.add_argument("--max-age-minutes", type=int, default=360)
+    set_b.add_argument("--stale-after-minutes", type=int, default=120)
+    set_b.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
     args = parser.parse_args()
     try:
         study = load_study_config(args.config)
@@ -104,6 +115,19 @@ def main() -> int:
                 print(f"{task}: {summary['train_eligible_count']:,} training rows, "
                       f"{summary['trials_per_family']} trials per family")
             print(f"Metrics: {args.output / 'metrics.json'}")
+            return 0
+        if args.command == "build-set-b":
+            from .data.weather import build_weather_features
+
+            report = build_weather_features(
+                args.features, args.airports, args.weather, args.output,
+                args.report_lag_minutes, args.max_age_minutes, args.stale_after_minutes,
+            )
+            print(
+                f"{report['rows']:,} flights. Origin weather matched {report['origin_matched']:,}, "
+                f"destination {report['destination_matched']:,}, both {report['both_matched']:,}."
+            )
+            print(f"Report: {args.output / 'weather_report.json'}")
             return 0
     except (OSError, ValueError, csv.Error, BadZipFile) as error:
         commands.choices[args.command].error(str(error))

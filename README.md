@@ -14,7 +14,7 @@ python -m flight_delay_prediction check-config
 python -m unittest discover -s tests -v
 ```
 
-The configuration check reads the study cutoff and split dates from `configs/data/study.toml`. The [Kaggle ingestion guide](docs/KAGGLE_INGESTION.md) shows how to stage the raw archive as monthly Parquet files. The [Set A guide](docs/SET_A_SCHEDULE.md) shows how to build the schedule features, and the [labels guide](docs/SET_A_LABELS.md) shows how to build and load the matched labels, and the [baselines guide](docs/SET_A_BASELINES.md) shows how to train and evaluate the Set A baselines, and the [boosted models guide](docs/SET_A_BOOSTED.md) shows how to tune and compare CatBoost, LightGBM, and XGBoost. Model training and the demo will be implemented under the paths below.
+The configuration check reads the study cutoff and split dates from `configs/data/study.toml`. The [Kaggle ingestion guide](docs/KAGGLE_INGESTION.md) shows how to stage the raw archive as monthly Parquet files. The [Set A guide](docs/SET_A_SCHEDULE.md) shows how to build the schedule features, and the [labels guide](docs/SET_A_LABELS.md) shows how to build and load the matched labels, and the [baselines guide](docs/SET_A_BASELINES.md) shows how to train and evaluate the Set A baselines, and the [boosted models guide](docs/SET_A_BOOSTED.md) shows how to tune and compare CatBoost, LightGBM, and XGBoost, and the [weather guide](docs/SET_B_WEATHER.md) shows how to build the cutoff-safe weather features. Model training and the demo will be implemented under the paths below.
 
 | Path | Purpose |
 | --- | --- |
