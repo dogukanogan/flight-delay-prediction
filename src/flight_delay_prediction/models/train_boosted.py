@@ -1,0 +1,181 @@
+"""Tune and fit CatBoost, LightGBM, and XGBoost on Set A. The holdout is never read."""
+
+import json
+import platform
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import catboost
+import lightgbm
+import numpy as np
+import optuna
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+import sklearn
+import xgboost
+
+from ..data.dataset import load_split
+from ..evaluation.metrics import classification_metrics, regression_metrics
+from .baselines import TASKS, model_inputs
+from .boosted import FAMILIES, BoostedEncoder, make_model, predict, suggest_params
+from .train_baselines import _git_commit
+
+SELECTION_END = pd.Timestamp("2022-06-30")
+WINDOWS = {
+    "selection_2022_jan_jun": "service date through 2022-06-30; used to choose settings",
+    "aside_2022_jul_dec": "service dates from 2022-07-01; not used to choose settings",
+}
+
+
+def run_boosted(
+    features: Path, labels: Path, output: Path, trials: int = 12, tune_rows: int = 300_000,
+    seed: int = 42, baselines: Path | None = None, families: tuple[str, ...] = FAMILIES,
+) -> dict:
+    """Tune each family with the same Optuna budget, refit on all training rows, score 2022."""
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"Output already exists: {output}. Choose a new output directory.")
+    manifest_path = labels / "manifest.json"
+    if not manifest_path.is_file():
+        raise ValueError(f"{labels} has no manifest.json. Build it with build-labels.")
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+
+    train = load_split(features, labels, "train").to_pandas()
+    validation = load_split(features, labels, "validation").to_pandas()
+    validation["service_date"] = pd.to_datetime(validation["service_date"])
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=f".{output.name}-", dir=output.parent) as scratch:
+        result = Path(scratch) / "result"
+        result.mkdir()
+        tasks = {}
+        for name, task in TASKS.items():
+            fit_rows = train[train[task["eligible"]]]
+            score_rows = validation[validation[task["eligible"]]]
+            fit_inputs, score_inputs = model_inputs(fit_rows), model_inputs(score_rows)
+            y_fit = fit_rows[task["target"]].to_numpy()
+            y_score = score_rows[task["target"]].to_numpy()
+            encoder = BoostedEncoder().fit(fit_inputs)
+            selection = (score_rows["service_date"] <= SELECTION_END).to_numpy()
+
+            tune_index = np.random.default_rng(seed).permutation(len(fit_rows))[:tune_rows]
+            tune_inputs, y_tune = fit_inputs.iloc[tune_index], y_fit[tune_index]
+
+            summary = {
+                "kind": task["kind"], "target": task["target"],
+                "train_eligible_count": int(len(fit_rows)),
+                "tuning_rows": int(len(tune_index)), "trials_per_family": trials, "families": {},
+            }
+            predictions = {}
+            for family in families:
+                frames = {
+                    "tune": encoder.transform(tune_inputs, family),
+                    "fit": encoder.transform(fit_inputs, family),
+                    "score": encoder.transform(score_inputs, family),
+                }
+                best = _tune(family, task["kind"], frames, y_tune, y_score, selection, trials, seed)
+                started = time.time()
+                model = make_model(family, task["kind"], best["params"], seed).fit(frames["fit"], y_fit)
+                values = predict(model, task["kind"], frames["score"])
+                predictions[family] = values
+                summary["families"][family] = {
+                    "best_params": best["params"],
+                    "selection_score": best["score"],
+                    "trial_scores": best["history"],
+                    "final_fit_and_score_seconds": round(time.time() - started, 1),
+                    "metrics": _window_metrics(task["kind"], y_score, values, selection),
+                }
+                print(f"{name} {family}: selection score {best['score']:.4f}, "
+                      f"final fit {summary['families'][family]['final_fit_and_score_seconds']} s",
+                      file=sys.stderr, flush=True)
+                del frames, model
+            if baselines is not None:
+                summary["baselines"] = _baseline_metrics(baselines, name, task["kind"], score_rows, selection)
+            tasks[name] = summary
+            table = pa.table({
+                "flight_id": score_rows["flight_id"].to_numpy(),
+                "service_date": score_rows["service_date"].dt.date.to_numpy(),
+                "y_true": y_score, **predictions,
+            })
+            pq.write_table(table, result / f"validation_predictions_{name}.parquet")
+
+        manifest = {
+            "created_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "build": {
+                "git_commit": _git_commit(), "python": platform.python_version(),
+                "catboost": catboost.__version__, "lightgbm": lightgbm.__version__,
+                "xgboost": xgboost.__version__, "optuna": optuna.__version__,
+                "scikit_learn": sklearn.__version__, "numpy": np.__version__,
+            },
+            "dataset": {"features": features.name, "labels": labels.name,
+                        "label_manifest_sha256": _sha256(manifest_path)},
+            "feature_set": "A", "seed": seed, "holdout_used": False,
+            "tuning": {
+                "sampler": "TPE", "trials_per_family": trials, "tuning_rows_max": tune_rows,
+                "tuning_fit_split": "train (random sample)",
+                "objective": "average precision (classification) or MAE (regression)",
+                "selection_window": "validation service dates through 2022-06-30",
+            },
+            "windows": WINDOWS,
+            "encoding": "carrier, origin, destination categorical; HHMM as minute of day",
+            "tasks": tasks,
+        }
+        (result / "metrics.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        result.rename(output)
+    return manifest
+
+
+def _tune(family, kind, frames, y_tune, y_score, selection, trials, seed) -> dict:
+    classification = kind == "classification"
+    history = []
+
+    def objective(trial):
+        params = suggest_params(family, trial)
+        model = make_model(family, kind, params, seed).fit(frames["tune"], y_tune)
+        values = predict(model, kind, frames["score"][selection])
+        if classification:
+            score = classification_metrics(y_score[selection], values)["average_precision"]
+        else:
+            score = regression_metrics(y_score[selection], values)["mae_minutes"]
+        history.append(score)
+        return score
+
+    study = optuna.create_study(
+        direction="maximize" if classification else "minimize",
+        sampler=optuna.samplers.TPESampler(seed=seed),
+    )
+    study.optimize(objective, n_trials=trials)
+    return {"params": study.best_params, "score": study.best_value, "history": history}
+
+
+def _window_metrics(kind, y, values, selection) -> dict:
+    out = {}
+    for window, mask in (("selection_2022_jan_jun", selection), ("aside_2022_jul_dec", ~selection)):
+        out[window] = (
+            classification_metrics(y[mask], values[mask]) if kind == "classification"
+            else regression_metrics(y[mask], values[mask])
+        )
+    return out
+
+
+def _baseline_metrics(baselines: Path, task: str, kind: str, score_rows, selection) -> dict:
+    """Score saved baseline predictions on the same flights and windows."""
+    saved = pq.read_table(baselines / f"validation_predictions_{task}.parquet").to_pandas()
+    saved = saved.set_index("flight_id").loc[score_rows["flight_id"]]
+    y = score_rows[TASKS[task]["target"]].to_numpy()
+    out = {}
+    for column in saved.columns.drop("y_true"):
+        values = saved[column].to_numpy()
+        if kind == "classification" and column == "majority_class":
+            continue
+        out[column] = _window_metrics(kind, y, values, selection)
+    return out
+
+
+def _sha256(path: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(path.read_bytes()).hexdigest()
