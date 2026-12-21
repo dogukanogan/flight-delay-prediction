@@ -48,6 +48,8 @@ def main() -> int:
     boosted.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
     boosted.add_argument("--labels", type=Path, required=True, help="Label directory with manifest.json.")
     boosted.add_argument("--output", type=Path, required=True, help="New output directory.")
+    boosted.add_argument("--set-c-features", type=Path,
+                         help="Set C directory from build-set-c. Adds calendar, traffic, and rolling columns.")
     boosted.add_argument("--baselines", type=Path, help="Baseline run directory to compare against.")
     boosted.add_argument("--weather-features", type=Path,
                          help="Set B directory from build-set-b. Trains on feature set B instead of A.")
@@ -57,6 +59,20 @@ def main() -> int:
     boosted.add_argument("--tune-rows", type=int, default=300_000, help="Training rows used while tuning.")
     boosted.add_argument("--seed", type=int, default=42)
     boosted.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
+    set_c = commands.add_parser(
+        "build-set-c", help="Build calendar, scheduled traffic, and rolling statistic columns.")
+    set_c.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
+    set_c.add_argument("--labels", type=Path, required=True, help="Label directory from build-labels.")
+    set_c.add_argument("--output", type=Path, required=True, help="New output directory.")
+    set_c.add_argument("--prior-strength", type=float, default=10.0,
+                       help="Rates behave as if this many flights at the 2019-2021 rate were added to each window.")
+    set_c.add_argument("--include-holdout", action="store_true",
+                       help="Also build 2023 partitions. Reads 2023 outcomes; use only for the frozen evaluation.")
+    set_c.add_argument("--outcome-lag-minutes", type=int, default=0,
+                       help="Treat every outcome as known this much later. A sensitivity check on the timing rule.")
+    set_c.add_argument("--seed", type=int, default=42)
+    set_c.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
     set_b = commands.add_parser("build-set-b", help="Join cutoff-safe weather to the Set A features.")
     set_b.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
@@ -123,12 +139,22 @@ def main() -> int:
 
             manifest = run_boosted(
                 args.features, args.labels, args.output, args.trials, args.tune_rows,
-                args.seed, args.baselines, families=tuple(args.families), weather=args.weather_features,
+                args.seed, args.baselines, families=tuple(args.families), weather=args.weather_features, set_c=args.set_c_features,
             )
             for task, summary in manifest["tasks"].items():
                 print(f"{task}: {summary['train_eligible_count']:,} training rows, "
                       f"{summary['trials_per_family']} trials per family")
             print(f"Metrics: {args.output / 'metrics.json'}")
+            return 0
+        if args.command == "build-set-c":
+            from .data.set_c import build_set_c
+
+            report = build_set_c(args.features, args.labels, args.output, args.include_holdout,
+                                 args.prior_strength, seed=args.seed,
+                                 outcome_lag_minutes=args.outcome_lag_minutes)
+            print(f"{report['rows']:,} flights, {len(report['model_inputs'])} columns, "
+                  f"{report['point_in_time_rows_checked']:,} rows checked against a brute-force recount.")
+            print(f"Report: {args.output / 'set_c_report.json'}")
             return 0
         if args.command == "build-set-b":
             from .data.weather import build_weather_features
