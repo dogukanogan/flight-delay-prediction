@@ -71,6 +71,22 @@ class RunBoostedTests(unittest.TestCase):
             run_boosted(self.features, self.labels, output, trials=1)
 
 
+class AbsoluteObjectiveTests(unittest.TestCase):
+    def test_one_task_with_the_absolute_error_objective(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            directory = Path(workspace)
+            features, labels = build_dataset(directory, MONTHS)
+            manifest = run_boosted(features, labels, directory / "abs", trials=1, tune_rows=200, seed=2,
+                                   regression_objective="absolute", only_tasks=("delay_minutes",))
+            self.assertEqual(list(manifest["tasks"]), ["delay_minutes"])
+            self.assertEqual(manifest["regression_objective"], "absolute")
+            table = pq.read_table(directory / "abs" / "validation_predictions_delay_minutes.parquet").to_pandas()
+            self.assertGreaterEqual(table[list(FAMILIES)].to_numpy().min(), 0.0)
+            with self.assertRaisesRegex(ValueError, "objective"):
+                from flight_delay_prediction.models.boosted import make_model
+                make_model("lightgbm", "regression", {}, 1, "huber")
+
+
 class FeatureSetComparisonTests(unittest.TestCase):
     def setUp(self):
         workspace = tempfile.TemporaryDirectory()
