@@ -1,55 +1,86 @@
 # Doğukan Ogan Work Plan
 
-You own source acquisition, the data pipeline, features, dataset quality, and the historical replay UI. Oğuz owns the training and prediction service. Use the [project blueprint](PROJECT_BLUEPRINT.md) for the shared contract and [Oğuz’s plan](TASKS_OGUZ.md) for dependencies. The six weeks are relative to kickoff.
+Updated December 21, 2026. This replaces the earlier six-week plan.
 
-## D1 · Week 1 · Audit sources and agree on the contract
+You own the **critical path**: the remaining features, the experiment freeze, and the one-time holdout scoring. Nothing on your list waits for Oğuz except a short sign-off on the freeze. Oğuz builds the inference service, demo, figures, and report draft in parallel on the existing Set B run ([his plan](TASKS_OGUZ.md)). The shared picture is in the [project overview](PROJECT_OVERVIEW.md).
 
-- [ ] Locate the Kaggle flight data and BTS field definitions. Profile month, carrier, airport, label, and flight-key coverage and identify any sampling.
-- [ ] Inventory airport and weather tables, map station and time-zone fields, and verify holiday sources. Record retrieval instructions, versions, checksums, licensing, and attribution.
-- [ ] Review flight-network and weather prediction papers. Draft the source and leakage-control notes for the report.
-- [ ] Draft a schema and a small synthetic fixture with an operated flight, a cancellation, a missing delay, and cutoff edge cases. Meet with Oğuz to settle targets, split ownership, and the initial feature allowlist.
+## Order of work
 
-**M1 handoff.** Send the source inventory, draft data contract, and fixture to Oğuz. Incorporate his review before publishing the schedule dataset.
+```text
+#10 BTS decision ─┐
+                  ├─► #3 Set C ─┐
+#16 Set D decision ─────────────┼─► #2 Freeze ─► #8 Holdout scoring ─► #9 Final submission (with Oğuz)
+```
 
-## D2 · Week 2 · Deliver the schedule-only dataset
+#10 and #16 can run side by side. The holidays and traffic parts of #3 can start on day one as well.
 
-- [ ] Implement deterministic ingestion, monthly Parquet output, stable flight IDs, duplicate handling, and a documented policy for unresolved records.
-- [ ] Normalize origin-local schedules to UTC. Compute the 60-minute cutoff and assign splits by service date. Cover midnight rollover and daylight-saving cases with tests.
-- [ ] Generate separate labels and eligibility flags. Confirm treatment of diverted and canceled records, missing delay values, and the 14/15-minute boundary.
-- [ ] Export Set A, the label tables, and the split manifest. Provide Oğuz with the 2019–2022 development data or build instructions and the fixture. Reserve 2023 labels for the frozen evaluation.
+## 1. #10 · Decide between the Kaggle sample and full BTS records
 
-**M2 handoff.** Oğuz can join features and labels on one unique flight ID, run schedule-only baselines, and reconcile counts against your manifest.
+[Issue #10](https://github.com/dogukanogan/flight-delay-prediction/issues/10) · Start now
 
-## D3 · Week 3 · Deliver the enriched datasets
+- [ ] Measure how many completed flights each route and carrier has in the trailing windows you plan to use (for example 7, 28, and 90 days) on the 2019–2022 sample. Report the share of flights whose window has fewer than the minimum count.
+- [ ] If too sparse, download the BTS monthly on-time files for 2019–2023. Record the version, checksum, terms, and retrieval commands, and keep the Kaggle flights as the scored cohort.
+- [ ] Check identifier compatibility and the match rate with the Kaggle flights, and whether timestamps support point-in-time history.
+- [ ] Write the decision with the sparsity and matching evidence in `docs/`.
 
-- [ ] Map origin and destination airports to weather stations and add airport metadata. Join weather backward from the cutoff. Test actual report time, bucket completeness, lag, and missing or stale observations.
-- [ ] Add holiday indicators and schedule-derived airport traffic. Build available rolling carrier and route statistics from completed events before subsampling. Enable prior-leg features only if the cutoff-time aircraft assignment and completion are defensible.
-- [ ] Package Sets B and C with feature allowlists and availability documentation. Publish monthly and airport-level coverage, missingness, and row-count results.
-- [ ] Review Oğuz’s Set A results for unexpected data patterns. Resolve row-ID or eligibility discrepancies before freezing dataset membership.
+**Done when** there is a written decision that #3 can build on.
 
-**M3 handoff.** Oğuz receives versioned A–C inputs with identical flight membership within each task, a data dictionary, and an availability audit.
+## 2. #16 · Set D go or no-go
 
-## D4 · Week 4 · Freeze data and prepare the demo lookup
+[Issue #16](https://github.com/dogukanogan/flight-delay-prediction/issues/16) · Start now, alongside #10
 
-- [ ] Add regression checks for joins, boundary rows, time-zone conversion, history availability, and leakage from outcome columns. Record any cancellation timestamp limitation.
-- [ ] Check FAA history and aircraft coverage. Provide a dated, cutoff-safe Set D with comparable coverage if feasible. Otherwise document the exclusion and confirm the scope decision with Oğuz.
-- [ ] Build the historical flight lookup around the exact feature rows used for training and evaluation. Prepare normal, delayed, canceled, missing-weather, and unknown-ID demo cases.
-- [ ] Freeze data snapshot hashes, split membership, configs, and quality reports. Review Oğuz’s validation manifest and agree on readiness before releasing the holdout for scoring.
+- [ ] Check whether tail numbers exist in the sample or in BTS, and whether the previous leg's completion is known at the cutoff.
+- [ ] Check FAA aircraft data coverage and licensing.
+- [ ] Most likely outcome: a short note explaining why Set D is excluded. Build it only if coverage is comparable and cutoff-safe.
 
-**M4 handoff.** Oğuz receives the frozen dataset manifest, test data build or access instructions, and a flight lookup fixture for inference integration.
+**Done when** the decision is in `docs/` and referenced from the blueprint.
 
-## D5 · Week 5 · Build the historical replay UI and document the data
+## 3. #3 · Set C features
 
-- [ ] Implement the Streamlit view for historical flight lookup. Show scheduled departure, cutoff, weather availability, model version, and all three model outputs with the conditional delay wording.
-- [ ] Integrate Oğuz’s prediction service and render a representative explanation. Verify normal and missing-weather cases and show a clear message for an unknown flight.
-- [ ] Write report sections on sources, target construction, time alignment, feature design, quality results, and data limitations. Review the evaluation findings for source-related errors.
+[Issue #3](https://github.com/dogukanogan/flight-delay-prediction/issues/3) · Holidays and traffic now, rolling statistics after #10
 
-**M5 handoff.** Oğuz can launch the app and see the same outputs for a demo case as the prediction service returns directly.
+- [ ] Federal holiday indicators from OPM for 2019–2023 on the origin-local date, with both actual and observed dates, plus days to the nearest holiday.
+- [ ] Scheduled departures per origin airport and hour, and arrivals per destination and hour, from the schedule only.
+- [ ] Rolling route and carrier delay and cancellation rates from completed events only, computed before any subsampling and carried across month boundaries. Use only flights whose outcome was known before the cutoff.
+- [ ] A versioned allowlist change and a point-in-time availability note for every new column. Keep flight membership identical to Set A.
+- [ ] Leakage tests in the style of Set B: a row that uses information after the cutoff stops the build.
+- [ ] Train the three boosted families on Set C with the same budget and seed, and add C to the matched comparison (`compare-runs`) with the A versus B results.
 
-## D6 · Week 6 · Verify and assemble the release
+**Done when** Set C builds from a documented command, passes the leakage checks, and the A, B, C comparison is recorded.
 
-- [ ] Write acquisition and rebuild instructions. Validate a clean setup through a small end-to-end run, record runtime and coverage, and fix reproducibility issues in the data steps.
-- [ ] Assemble the final report and submission package with Oğuz’s evaluation sections and artifact references. Verify licensing and attribution in the release materials.
-- [ ] Prepare and present the data-methods walkthrough. Rehearse the full workflow with Oğuz and jointly sign off on the final submission.
+## 4. #2 · Calibration, thresholds, and freeze
 
-**M6 evidence.** A clean-checkout rebuild, an assembled report and runbook, a working demo, and the agreed submission package.
+[Issue #2](https://github.com/dogukanogan/flight-delay-prediction/issues/2) · After #3 and #16
+
+- [ ] Pick the final feature set and the model family per task from the July–December 2022 comparison. Consider an absolute-error objective for regression, since squared error still loses to the median on MAE.
+- [ ] Fit a sigmoid calibrator on July–September 2022 and choose calibrated or raw scores by Brier score on October–December 2022.
+- [ ] Choose the highest-F1 threshold on October–December 2022, ties to the higher threshold. Record positive and negative counts per window.
+- [ ] Write the freeze manifest: commit, dataset version, allowlist, preprocessing, hyperparameters, seeds, calibration, thresholds, metrics, and slice definitions.
+- [ ] Save the fitted models, calibrators, and thresholds in the format Oğuz's #6 loads, so he can switch the demo to the frozen models.
+- [ ] **Ask Oğuz to review and sign off** in the PR. This is the only point where you need him.
+
+**Done when** the manifest is merged with both sign-offs.
+
+## 5. #8 · Holdout scoring and tables
+
+[Issue #8](https://github.com/dogukanogan/flight-delay-prediction/issues/8) · After #2
+
+- [ ] Score January–August 2023 once under the frozen manifest at natural prevalence and archive the predictions with the run ID.
+- [ ] Build the unified comparison table: every method on the same test flights for each task.
+- [ ] Report AP, ROC-AUC, Brier, precision, recall, F1, MAE, RMSE, R², calibration error, and the A, B, C ablation.
+- [ ] Report airport, season, period, and missing-weather slices with counts.
+- [ ] Tell Oğuz where the archived predictions are, so he reruns the #17 figures and SHAP on them.
+
+**Done when** every number traces to the frozen run.
+
+## 6. #9 · Final submission, together with Oğuz
+
+[Issue #9](https://github.com/dogukanogan/flight-delay-prediction/issues/9)
+
+- [ ] Review Oğuz's dataset and preprocessing section in the report draft (#15) when he asks.
+- [ ] Fill in the evaluation numbers and tables from #8, and check that the report and slides match.
+- [ ] Present the data and features part. Rehearse the demo together and walk through the submission checklist.
+
+## Files you work in
+
+`src/flight_delay_prediction/data/`, `features/`, `evaluation/`, `models/train_*.py`, and `configs/`. Shared files (`__main__.py`, `README.md`, `pyproject.toml`) take small, separate additions. Rebase on `main` often.

@@ -12,7 +12,7 @@ The research question is how much airport context, historical weather, holidays,
 
 ## 2. Current state and next action
 
-**Start with [issue #12](https://github.com/dogukanogan/flight-delay-prediction/issues/12).** Set A already has the features and splits. It still needs its production labels, one-to-one feature/label validation, and a versioned manifest before training can begin.
+**The current status, results, owners, and order of the remaining issues are in the [project overview](PROJECT_OVERVIEW.md).** Set A, labels, baselines, the three boosted families, Set B, and the A versus B comparison are done. The personal plans are [Doğukan's tasks](TASKS_DOGUKAN.md) and [Oğuz's tasks](TASKS_OGUZ.md). The table below is the earlier foundation snapshot from December 15, 2026. Its issue numbers refer to an earlier issue list, not the current one.
 
 | Work | Verified status |
 | --- | --- |
@@ -21,7 +21,7 @@ The research question is how much airport context, historical weather, holidays,
 | Kaggle ingestion | [PR #13](https://github.com/dogukanogan/flight-delay-prediction/pull/13) is merged and #10 is closed. The v7 archive yielded 3,000,000 rows in 56 monthly Parquet files with zero ingestion rejects. |
 | Set A schedule features | [PR #14](https://github.com/dogukanogan/flight-delay-prediction/pull/14) is merged and #11 is closed. It produced 2,999,999 unique flight IDs. The Arimancy reference covered all 380 origins. One flight was excluded because its local departure time was ambiguous during the fall daylight-saving transition. |
 | Real data outputs | The audited local checkout contains the Kaggle archive, Arimancy airport reference, staged monthly partitions, and Set A feature partitions. These files are Git-ignored and must be acquired or rebuilt in another checkout. |
-| Remaining implementation | Production labels and dataset publication remain open in #12. Model training, enriched features, inference, final evaluation, and the Streamlit demo are still to be built. The later work packages below are roadmap items. |
+| Remaining implementation | Set C (#3, #10), the Set D decision (#16), freeze (#2), holdout scoring (#8), inference (#6), demo (#7), figures and SHAP (#17), reproducibility (#11), and the report (#15, #9). See the [project overview](PROJECT_OVERVIEW.md#7-remaining-work-and-owners). |
 
 | Existing Set A split | Inclusive origin-local service dates | Feature rows | Purpose |
 | --- | --- | ---: | --- |
@@ -206,7 +206,7 @@ Check `data/staged/kaggle-v7/ingest_report.json`, `data/processed/set-a-v1/sched
 
 Use this plan as the shared backlog. Assign work by issue as people are available. Start from the current default branch, keep one reviewable change per PR, and link issues in the PR description. Record the verification command and evidence for each handoff. Update the contract and protocol together if a change affects target definitions, cutoff rules, feature membership, or split dates.
 
-To continue from this handoff, check the current GitHub issues and the local branch first. If #12 is still open, start with production labels and the Set A manifest. Reuse the existing data modules and genuine fixture cases. Treat the status date as a snapshot and confirm newer work before replacing anything.
+To continue from this handoff, check the current GitHub issues and the [project overview](PROJECT_OVERVIEW.md) first. Reuse the existing data modules and genuine fixture cases. Treat the status date as a snapshot and confirm newer work before replacing anything.
 
 ## 10. Research references
 

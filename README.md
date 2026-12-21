@@ -29,4 +29,4 @@ The configuration check reads the study cutoff and split dates from `configs/dat
 
 ## Project plan
 
-Read the [unified project plan](docs/PROJECT_BLUEPRINT.md) for the current status, data and evaluation rules, remaining work, and completion criteria.
+Read the [project overview](docs/PROJECT_OVERVIEW.md) for the current status, results, and who owns which issue. The personal plans are [Doğukan's tasks](docs/TASKS_DOGUKAN.md) and [Oğuz's tasks](docs/TASKS_OGUZ.md). Read the [unified project plan](docs/PROJECT_BLUEPRINT.md) for the current status, data and evaluation rules, remaining work, and completion criteria.

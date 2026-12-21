@@ -1,53 +1,80 @@
 # Oğuz Arda Orhan Work Plan
 
-You own experiment design, model training, tuning, final evaluation, explanations, and the demo prediction service. Doğukan owns the data pipeline and historical replay UI. Use the [project blueprint](PROJECT_BLUEPRINT.md) for the shared contract and [Doğukan’s plan](TASKS_DOGUKAN.md) for dataset handoffs. The six weeks are relative to kickoff.
+Updated December 21, 2026. This replaces the earlier six-week plan.
 
-## O1 · Week 1 · Design experiments and start from the fixture
+You own the **delivery side**: reproducibility, the inference service, the Streamlit demo, figures and SHAP, and the report draft. **Everything on your list can start today** using the existing Set B run (`artifacts/boosted-set-b-v1-lag0`). When Doğukan freezes the experiment (#2) and scores the holdout (#8), you rerun your finished code on the frozen outputs. Doğukan's side is in [his plan](TASKS_DOGUKAN.md) and the shared picture in the [project overview](PROJECT_OVERVIEW.md).
 
-- [ ] Draft the experiment table for all three targets, baselines, boosted models, and feature sets. Set initial budgets, seeds, metrics, calibration options, and a validation-only threshold rule.
-- [ ] Review the proposed data contract with Doğukan. Build a fixture-based reader and tests for label eligibility, feature allowlists, and chronological separation while the full data is being prepared.
-- [ ] Review boosting, imbalanced-class evaluation, and SHAP references. Draft the model and metric rationale for the report.
+## Getting set up
 
-**M1 handoff.** Send Doğukan the model-ready schema feedback, fixture test results, and experiment protocol for joint review.
+1. Clone, install, and run the tests as in the [overview quick start](PROJECT_OVERVIEW.md#9-quick-start).
+2. Rebuild the data and the Set B run in this order: [ingestion](KAGGLE_INGESTION.md) → [Set A](SET_A_SCHEDULE.md) → [labels](SET_A_LABELS.md) → [baselines](SET_A_BASELINES.md) → [Set A boosted](SET_A_BOOSTED.md) → [Set B](SET_B_WEATHER.md) → [A versus B](FEATURE_SET_COMPARISON.md). Set B training takes about 30 minutes on a 10-core laptop. Doing this rebuild is also the first real test of #11.
 
-## O2 · Week 2 · Run the schedule-only baselines
+## Order of work
 
-- [ ] Consume Doğukan’s Set A, labels, and split manifest. Verify unique join keys, cohort counts, date ranges, and target distributions in training and validation.
-- [ ] Implement prevalence and majority decisions and logistic regression for both classifiers. Implement the training median and a simple linear baseline for regression. Fit preprocessing on training data.
-- [ ] Add a repeatable training and scoring entry point. Save baseline run metadata, validation tables, and a small set of reproducible predictions for the fixture.
+```text
+#11 Reproducibility ──────────────────────────────┐
+#6 Inference service ─► #7 Streamlit demo ────────┤
+#17 Figures and SHAP (on validation predictions) ─┼─► #9 Final submission (with Doğukan)
+#15 Report draft and slide skeleton ──────────────┘
 
-**M2 handoff.** Doğukan can rerun all three baseline tasks and reconcile cohort counts with the data manifest.
+Later reruns: frozen models from #2 → #6 and #7 · holdout predictions from #8 → #17
+Also: review and sign off Doğukan's freeze manifest in #2
+```
 
-## O3 · Week 3 · Implement boosted models and run pilot ablations
+The four items are independent, so pick the order that suits you. A sensible one is #11 first (it forces a clean rebuild), then #6 and #7, with #15 and #17 in between.
 
-- [ ] Train CatBoost, LightGBM, and XGBoost for cancellation, conditional delay classification, and conditional delay regression through one shared workflow. XGBoost is a required fourth method alongside the linear baselines.
-- [ ] Load Sets B and C and compare matched validation cohorts across feature sets. Inspect missing-weather behavior, class imbalance, and runtime. Log any training subsampling and compare data membership with Doğukan.
-- [ ] Build reusable metrics for classifiers and regression. Add an inference interface with saved preprocessing, model metadata, and a fixture that the UI can use independently.
+## 1. #11 · Reproducibility package
 
-**M3 handoff.** Deliver pilot validation results, experiment configs, and an inference interface stub. Confirm A–C dataset membership with Doğukan.
+[Issue #11](https://github.com/dogukanogan/flight-delay-prediction/issues/11) · Start now
 
-## O4 · Week 4 · Tune, calibrate, and freeze the evaluation plan
+- [ ] `requirements.txt` with exact versions of every library used, consistent with `pyproject.toml`.
+- [ ] Document the fixed seeds (sampling, model initialization, Optuna). Tuning is already Optuna TPE with 12 trials per family and 300,000 tuning rows, so document that budget rather than choosing a new one.
+- [ ] README steps from a clean checkout: download the Kaggle dataset and Arimancy files, install, and reproduce every table and figure.
+- [ ] A small end-to-end smoke run (for example one or two months of data) that finishes in a few minutes.
+- [ ] List deviations from the proposal's tool list for the report.
 
-- [ ] Tune on chronological validation data using the agreed budget. Select classifier calibration and thresholds on validation, with chronological subdivisions where feasible. Record the chosen decision rule and tradeoffs.
-- [ ] Lock model families, hyperparameters, feature groups, thresholds, calibration, seeds, dataset version, metrics, and slice definitions. Include the matched C-versus-D comparison if the optional data passes review.
-- [ ] Test saved-model round trips, unseen categories, column validation, missing weather, finite probabilities, and nonnegative delay output. Verify that feature extraction and scoring agree on the contract.
-- [ ] Review the dataset freeze with Doğukan. Obtain joint sign-off before any holdout scoring.
+## 2. #6 · Inference service with saved artifacts
 
-**M4 handoff.** Publish the frozen run manifest, validation comparison, and prediction service interface with machine-readable fixture outputs.
+[Issue #6](https://github.com/dogukanogan/flight-delay-prediction/issues/6) · Start now on Set B models
 
-## O5 · Week 5 · Evaluate the holdout and connect inference
+- [ ] `train-boosted` does not save fitted models yet. Add a save step for fitted preprocessing, models, and (later) calibrators and thresholds, with a manifest. Prefer a new module or a small flag, and tell Doğukan before changing `train_boosted.py` so you do not collide.
+- [ ] Add `models/inference.py` with a prediction function that validates columns, handles unseen categories and missing weather, and returns a finite cancellation probability, a conditional delay probability, and nonnegative delay minutes, with the model version and the feature path used.
+- [ ] Add a fixture with expected outputs and a test that the service reproduces offline predictions.
+- [ ] After #2: point it at the frozen artifacts and rerun the fixture test.
 
-- [ ] Run the frozen 2023 plan at natural prevalence. Archive predictions and report classification and regression metrics, calibration, ablations, and subgroup results with sample counts.
-- [ ] Produce SHAP global and representative local explanations. Select cases and document the explained output scale, error patterns, and caveats.
-- [ ] Connect the inference service and explanation payload to Doğukan’s app. Verify parity with offline predictions and confirm the fallback or missing-weather path.
-- [ ] Draft the experimental setup, results, limitations, and interpretation sections. Review unusual results with Doğukan and record any required rerun.
+## 3. #7 · Streamlit historical replay demo
 
-**M5 handoff.** Give Doğukan the saved artifacts and loading instructions, final metric tables and figures, and representative demo cases.
+[Issue #7](https://github.com/dogukanogan/flight-delay-prediction/issues/7) · Start after the first version of #6
 
-## O6 · Week 6 · Verify the results and prepare the presentation
+- [ ] Look up a historical flight by ID (and optionally by date, carrier, and flight number) and show scheduled departure, cutoff, weather status, model version, and all three predictions with the conditional wording ("if the flight operates…").
+- [ ] Show a local SHAP explanation for the shown flight, and clear messages for unknown IDs and missing inputs.
+- [ ] Prepare ordinary, delayed, canceled, and weather-missing demo cases, and measure latency.
+- [ ] After #2: switch to the frozen artifacts and check every demo case against the service.
 
-- [ ] Reproduce the reported metrics from archived predictions and replay a small scoring run from a clean checkout. Verify demo startup and record response time and the environment.
-- [ ] Finalize the slides and results figures. Make sure each headline claim traces to a named run, comparison cohort, and table.
-- [ ] Prepare and present the modeling and results walkthrough. Review Doğukan’s release package for completeness and rehearse the demo together.
+## 4. #17 · Diagnostic figures and SHAP
 
-**M6 evidence.** A verified results bundle, saved model or rebuild instructions, final slides, and joint sign-off on the report and demo.
+[Issue #17](https://github.com/dogukanogan/flight-delay-prediction/issues/17) · Start now on validation predictions
+
+- [ ] One script that reads a predictions directory and draws confusion matrices, ROC and precision-recall curves, calibration plots, residual plots, and MAE by delay severity into `reports/figures/`.
+- [ ] Learning curves for the selected boosted family.
+- [ ] SHAP global summaries and local examples (ordinary flight, severe delay, cancellation, clear error), stating the explained output scale.
+- [ ] Draft the error and failure analysis.
+- [ ] After #8: rerun the same script on the archived holdout predictions.
+
+## 5. #15 · Report draft and slide skeleton
+
+[Issue #15](https://github.com/dogukanogan/flight-delay-prediction/issues/15) · Start now
+
+- [ ] IEEE two-column LaTeX template and bibliography.
+- [ ] Introduction, related work by theme, dataset and preprocessing, and methodology. The `docs/` guides already hold most of the facts and numbers.
+- [ ] Slide skeleton in the guideline's order with placeholders for final numbers.
+- [ ] Ask Doğukan to review the dataset and preprocessing section.
+
+## 6. #2 sign-off and #9 final submission
+
+- [ ] When Doğukan opens the #2 freeze PR, review the manifest and approve it. Try to do this the same day, since #8 waits on it.
+- [ ] [#9](https://github.com/dogukanogan/flight-delay-prediction/issues/9) together: merge the results into the report, check that the report and slides match, build the archive, rehearse, and walk through the checklist. You present the modeling, demo, and results part.
+
+## Files you work in
+
+`src/flight_delay_prediction/models/inference.py`, `app/`, `reports/figures/`, the report LaTeX, and `requirements.txt`. Shared files (`__main__.py`, `README.md`, `pyproject.toml`) take small, separate additions. Rebase on `main` often.
