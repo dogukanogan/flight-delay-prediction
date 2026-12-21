@@ -52,8 +52,12 @@ def _sorted(table: pa.Table) -> pa.Table:
 
 def weather_inputs(weather: Path) -> list[str]:
     """Names of the Set B columns that may be model inputs, from the weather report."""
-    report = json.loads((weather / "weather_report.json").read_text(encoding="utf-8"))
-    return list(report["model_inputs"])
+    return _report_inputs(weather / "weather_report.json")
+
+
+def set_c_inputs(set_c: Path) -> list[str]:
+    """Names of the Set C columns that may be model inputs, from the Set C report."""
+    return _report_inputs(set_c / "set_c_report.json")
 
 
 def attach_weather(table: pa.Table, weather: Path, split: str) -> tuple[pa.Table, list[str]]:
@@ -61,17 +65,29 @@ def attach_weather(table: pa.Table, weather: Path, split: str) -> tuple[pa.Table
 
     Rows are matched on flight_id. Every flight must have exactly one weather row.
     """
-    names = weather_inputs(weather)
+    return _attach(table, weather, split, "weather.parquet", weather_inputs(weather), "weather")
+
+
+def attach_set_c(table: pa.Table, set_c: Path, split: str) -> tuple[pa.Table, list[str]]:
+    """Append the Set C model inputs, cast to float64, matched on flight_id."""
+    return _attach(table, set_c, split, "set_c.parquet", set_c_inputs(set_c), "Set C")
+
+
+def _report_inputs(path: Path) -> list[str]:
+    return list(json.loads(path.read_text(encoding="utf-8"))["model_inputs"])
+
+
+def _attach(table, directory, split, filename, names, label) -> tuple[pa.Table, list[str]]:
     parts = [
         pq.read_table(path, columns=["flight_id", *names])
-        for path in sorted(weather.glob(f"split={split}/service_month=*/weather.parquet"))
+        for path in sorted(directory.glob(f"split={split}/service_month=*/{filename}"))
     ]
     if not parts:
-        raise ValueError(f"No {split} weather partitions found in {weather}.")
+        raise ValueError(f"No {split} {label} partitions found in {directory}.")
     extra = _sorted(pa.concat_tables(parts))
     base = _sorted(table)
     if not base.column("flight_id").equals(extra.column("flight_id")):
-        raise ValueError(f"{split}: weather flight IDs do not match the feature flight IDs.")
+        raise ValueError(f"{split}: {label} flight IDs do not match the feature flight IDs.")
     for name in names:
         base = base.append_column(name, extra.column(name).cast(pa.float64()))
     return base, names

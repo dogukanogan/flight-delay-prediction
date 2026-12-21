@@ -18,7 +18,7 @@ import pyarrow.parquet as pq
 import sklearn
 import xgboost
 
-from ..data.dataset import attach_weather, load_split
+from ..data.dataset import attach_set_c, attach_weather, load_split
 from ..evaluation.metrics import classification_metrics, regression_metrics
 from .baselines import TASKS, model_inputs
 from .boosted import FAMILIES, BoostedEncoder, make_model, predict, suggest_params
@@ -34,7 +34,7 @@ WINDOWS = {
 def run_boosted(
     features: Path, labels: Path, output: Path, trials: int = 12, tune_rows: int = 300_000,
     seed: int = 42, baselines: Path | None = None, families: tuple[str, ...] = FAMILIES,
-    weather: Path | None = None,
+    weather: Path | None = None, set_c: Path | None = None,
 ) -> dict:
     """Tune each family with the same Optuna budget, refit on all training rows, score 2022."""
     if output.exists() or output.is_symlink():
@@ -52,6 +52,14 @@ def run_boosted(
         train_table, extra = attach_weather(train_table, weather, "train")
         validation_table, _ = attach_weather(validation_table, weather, "validation")
         weather_report = json.loads((weather / "weather_report.json").read_text(encoding="utf-8"))
+    set_c_report = None
+    if set_c is not None:
+        train_table, c_names = attach_set_c(train_table, set_c, "train")
+        validation_table, _ = attach_set_c(validation_table, set_c, "validation")
+        extra = extra + c_names
+        set_c_report = json.loads((set_c / "set_c_report.json").read_text(encoding="utf-8"))
+        if set_c_report["holdout_included"]:
+            raise ValueError("This Set C build includes holdout outcomes; build it without --include-holdout.")
     train, validation = train_table.to_pandas(), validation_table.to_pandas()
     del train_table, validation_table
     validation["service_date"] = pd.to_datetime(validation["service_date"])
@@ -121,7 +129,11 @@ def run_boosted(
             },
             "dataset": {"features": features.name, "labels": labels.name,
                         "label_manifest_sha256": _sha256(manifest_path)},
-            "feature_set": "B" if weather is not None else "A",
+            "feature_set": _feature_set(weather, set_c),
+            "set_c": None if set_c_report is None else {
+                "directory": set_c.name, "version": set_c_report["version"],
+                "prior_strength": set_c_report["prior_strength"], "model_input_count": len(c_names),
+            },
             "weather": None if weather_report is None else {
                 "directory": weather.name,
                 "weather_sha256": weather_report["weather_sha256"],
@@ -138,12 +150,19 @@ def run_boosted(
             },
             "windows": WINDOWS,
             "encoding": "carrier, origin, destination categorical; HHMM as minute of day; "
-                        "weather columns numeric with missing values left as NaN",
+                        "weather and Set C columns numeric with missing values left as NaN",
             "tasks": tasks,
         }
         (result / "metrics.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         result.rename(output)
     return manifest
+
+
+def _feature_set(weather, set_c) -> str:
+    """A, B (A plus weather), A+C (A plus Set C), or C (A plus weather plus Set C)."""
+    if set_c is None:
+        return "B" if weather is not None else "A"
+    return "C" if weather is not None else "A+C"
 
 
 def _inputs(frame: pd.DataFrame, extra: list[str]) -> pd.DataFrame:
