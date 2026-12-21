@@ -35,6 +35,7 @@ def run_boosted(
     features: Path, labels: Path, output: Path, trials: int = 12, tune_rows: int = 300_000,
     seed: int = 42, baselines: Path | None = None, families: tuple[str, ...] = FAMILIES,
     weather: Path | None = None, set_c: Path | None = None,
+    regression_objective: str = "squared", only_tasks: tuple[str, ...] | None = None,
 ) -> dict:
     """Tune each family with the same Optuna budget, refit on all training rows, score 2022."""
     if output.exists() or output.is_symlink():
@@ -70,6 +71,9 @@ def run_boosted(
         result.mkdir()
         tasks = {}
         for name, task in TASKS.items():
+            if only_tasks is not None and name not in only_tasks:
+                continue
+            objective = regression_objective if task["kind"] == "regression" else "squared"
             fit_rows = train[train[task["eligible"]]]
             score_rows = validation[validation[task["eligible"]]]
             fit_inputs, score_inputs = _inputs(fit_rows, extra), _inputs(score_rows, extra)
@@ -93,9 +97,9 @@ def run_boosted(
                     "fit": encoder.transform(fit_inputs, family),
                     "score": encoder.transform(score_inputs, family),
                 }
-                best = _tune(family, task["kind"], frames, y_tune, y_score, selection, trials, seed)
+                best = _tune(family, task["kind"], frames, y_tune, y_score, selection, trials, seed, objective)
                 started = time.time()
-                model = make_model(family, task["kind"], best["params"], seed).fit(frames["fit"], y_fit)
+                model = make_model(family, task["kind"], best["params"], seed, objective).fit(frames["fit"], y_fit)
                 values = predict(model, task["kind"], frames["score"])
                 predictions[family] = values
                 summary["families"][family] = {
@@ -130,6 +134,7 @@ def run_boosted(
             "dataset": {"features": features.name, "labels": labels.name,
                         "label_manifest_sha256": _sha256(manifest_path)},
             "feature_set": _feature_set(weather, set_c),
+            "regression_objective": regression_objective,
             "set_c": None if set_c_report is None else {
                 "directory": set_c.name, "version": set_c_report["version"],
                 "prior_strength": set_c_report["prior_strength"], "model_input_count": len(c_names),
@@ -173,13 +178,13 @@ def _inputs(frame: pd.DataFrame, extra: list[str]) -> pd.DataFrame:
     return inputs
 
 
-def _tune(family, kind, frames, y_tune, y_score, selection, trials, seed) -> dict:
+def _tune(family, kind, frames, y_tune, y_score, selection, trials, seed, loss="squared") -> dict:
     classification = kind == "classification"
     history = []
 
     def objective(trial):
         params = suggest_params(family, trial)
-        model = make_model(family, kind, params, seed).fit(frames["tune"], y_tune)
+        model = make_model(family, kind, params, seed, loss).fit(frames["tune"], y_tune)
         values = predict(model, kind, frames["score"][selection])
         if classification:
             score = classification_metrics(y_score[selection], values)["average_precision"]

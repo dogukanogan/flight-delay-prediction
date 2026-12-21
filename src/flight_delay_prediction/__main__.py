@@ -50,6 +50,10 @@ def main() -> int:
     boosted.add_argument("--output", type=Path, required=True, help="New output directory.")
     boosted.add_argument("--set-c-features", type=Path,
                          help="Set C directory from build-set-c. Adds calendar, traffic, and rolling columns.")
+    boosted.add_argument("--regression-objective", choices=("squared", "absolute"), default="squared",
+                         help="Loss for the delay-minutes regressors.")
+    boosted.add_argument("--tasks", nargs="+", choices=("cancellation", "delay_15", "delay_minutes"),
+                         help="Run only these tasks.")
     boosted.add_argument("--baselines", type=Path, help="Baseline run directory to compare against.")
     boosted.add_argument("--weather-features", type=Path,
                          help="Set B directory from build-set-b. Trains on feature set B instead of A.")
@@ -73,6 +77,21 @@ def main() -> int:
                        help="Treat every outcome as known this much later. A sensitivity check on the timing rule.")
     set_c.add_argument("--seed", type=int, default=42)
     set_c.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
+    freeze = commands.add_parser(
+        "freeze-experiment",
+        help="Refit the chosen models, calibrate, set thresholds on 2022, and write the freeze manifest.")
+    freeze.add_argument("--runs", type=Path, nargs="+", required=True,
+                        help="Boosted run directories to choose from. All must use the same feature set.")
+    freeze.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
+    freeze.add_argument("--labels", type=Path, required=True, help="Label directory from build-labels.")
+    freeze.add_argument("--weather-features", type=Path, help="Set B directory, if the runs used it.")
+    freeze.add_argument("--set-c-features", type=Path, help="Set C directory, if the runs used it.")
+    freeze.add_argument("--output", type=Path, required=True, help="New output directory.")
+    freeze.add_argument("--seed", type=int, default=42)
+    freeze.add_argument("--allow-dirty", action="store_true",
+                        help="Freeze from a working tree with uncommitted changes. Not for the final freeze.")
+    freeze.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
     set_b = commands.add_parser("build-set-b", help="Join cutoff-safe weather to the Set A features.")
     set_b.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
@@ -140,11 +159,23 @@ def main() -> int:
             manifest = run_boosted(
                 args.features, args.labels, args.output, args.trials, args.tune_rows,
                 args.seed, args.baselines, families=tuple(args.families), weather=args.weather_features, set_c=args.set_c_features,
+                regression_objective=args.regression_objective,
+                only_tasks=tuple(args.tasks) if args.tasks else None,
             )
             for task, summary in manifest["tasks"].items():
                 print(f"{task}: {summary['train_eligible_count']:,} training rows, "
                       f"{summary['trials_per_family']} trials per family")
             print(f"Metrics: {args.output / 'metrics.json'}")
+            return 0
+        if args.command == "freeze-experiment":
+            from .models.freeze import MANIFEST_NAME, freeze_experiment
+
+            manifest = freeze_experiment(args.runs, args.features, args.labels, args.output,
+                                         args.weather_features, args.set_c_features, args.seed, args.allow_dirty)
+            for task, entry in manifest["tasks"].items():
+                extra = f", threshold {entry['threshold']:.4f}, scores {entry['scores_used']}" if "threshold" in entry else ""
+                print(f"{task}: {entry['family']} from {entry['run']}{extra}")
+            print(f"Manifest: {args.output / MANIFEST_NAME} (status {manifest['status']})")
             return 0
         if args.command == "build-set-c":
             from .data.set_c import build_set_c

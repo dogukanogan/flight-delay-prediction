@@ -60,16 +60,23 @@ def suggest_params(family: str, trial) -> dict:
     return params
 
 
-def make_model(family: str, kind: str, params: dict, seed: int):
-    """Build a classifier or squared-error regressor. No class weights are used."""
+def make_model(family: str, kind: str, params: dict, seed: int, objective: str = "squared"):
+    """Build a classifier or a regressor. No class weights are used.
+
+    Regressors use squared error by default. objective="absolute" trains on absolute
+    error instead, which targets the conditional median and the MAE metric.
+    """
     classifier = kind == "classification"
+    absolute = not classifier and objective == "absolute"
+    if objective not in ("squared", "absolute"):
+        raise ValueError(f"Unknown regression objective {objective!r}.")
     if family == "catboost":
         from catboost import CatBoostClassifier, CatBoostRegressor
 
         return (CatBoostClassifier if classifier else CatBoostRegressor)(
             iterations=params["n_estimators"], learning_rate=params["learning_rate"],
             depth=params["depth"], l2_leaf_reg=params["l2"],
-            loss_function="Logloss" if classifier else "RMSE",
+            loss_function="Logloss" if classifier else ("MAE" if absolute else "RMSE"),
             cat_features=list(CATEGORICAL), random_seed=seed, verbose=0, allow_writing_files=False,
         )
     if family == "lightgbm":
@@ -79,6 +86,7 @@ def make_model(family: str, kind: str, params: dict, seed: int):
             n_estimators=params["n_estimators"], learning_rate=params["learning_rate"],
             num_leaves=params["num_leaves"], min_child_samples=params["min_child_samples"],
             reg_lambda=params["l2"], random_state=seed, verbosity=-1,
+            **({"objective": "l1"} if absolute else {}),
         )
     from xgboost import XGBClassifier, XGBRegressor
 
@@ -87,6 +95,7 @@ def make_model(family: str, kind: str, params: dict, seed: int):
         max_depth=params["max_depth"], min_child_weight=params["min_child_weight"],
         reg_lambda=params["l2"], tree_method="hist", enable_categorical=True,
         random_state=seed, verbosity=0,
+        **({"objective": "reg:absoluteerror"} if absolute else {}),
     )
 
 
