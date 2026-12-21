@@ -1,0 +1,682 @@
+{
+  "allowlist": {
+    "added_numeric": [
+      "origin_latitude",
+      "origin_longitude",
+      "origin_elevation_m",
+      "destination_latitude",
+      "destination_longitude",
+      "destination_elevation_m",
+      "origin_wx_temp_c",
+      "origin_wx_dewpoint_c",
+      "origin_wx_relative_humidity_pct",
+      "origin_wx_wind_speed_ms",
+      "origin_wx_wind_gust_ms",
+      "origin_wx_wind_dir_deg",
+      "origin_wx_visibility_m",
+      "origin_wx_ceiling_m",
+      "origin_wx_ceiling_unlimited",
+      "origin_wx_sea_level_pressure_hpa",
+      "origin_wx_precip_1h_mm",
+      "origin_wx_snow_depth_cm",
+      "origin_wx_sky_cover_oktas",
+      "origin_wx_thunderstorm",
+      "origin_wx_snow",
+      "origin_wx_freezing_precip",
+      "origin_wx_fog",
+      "origin_wx_rain",
+      "origin_wx_flight_category_ordinal",
+      "origin_wx_speci_count_1h",
+      "origin_wx_age_minutes",
+      "origin_wx_missing",
+      "origin_wx_stale",
+      "destination_wx_temp_c",
+      "destination_wx_dewpoint_c",
+      "destination_wx_relative_humidity_pct",
+      "destination_wx_wind_speed_ms",
+      "destination_wx_wind_gust_ms",
+      "destination_wx_wind_dir_deg",
+      "destination_wx_visibility_m",
+      "destination_wx_ceiling_m",
+      "destination_wx_ceiling_unlimited",
+      "destination_wx_sea_level_pressure_hpa",
+      "destination_wx_precip_1h_mm",
+      "destination_wx_snow_depth_cm",
+      "destination_wx_sky_cover_oktas",
+      "destination_wx_thunderstorm",
+      "destination_wx_snow",
+      "destination_wx_freezing_precip",
+      "destination_wx_fog",
+      "destination_wx_rain",
+      "destination_wx_flight_category_ordinal",
+      "destination_wx_speci_count_1h",
+      "destination_wx_age_minutes",
+      "destination_wx_missing",
+      "destination_wx_stale"
+    ],
+    "schedule": [
+      "carrier_dot_id",
+      "origin",
+      "destination",
+      "scheduled_departure_hhmm",
+      "scheduled_elapsed_minutes",
+      "distance_miles"
+    ]
+  },
+  "calibration_rule": "sigmoid on Jul-Sep 2022 when each class has at least 50 examples; raw or calibrated by Brier score on Oct-Dec 2022",
+  "code": {
+    "git_commit": "fc2f32b929f76cdad131fac76fa38cb3a8767b69",
+    "packages": {
+      "catboost": "1.2.10",
+      "lightgbm": "4.7.0",
+      "numpy": "2.5.5",
+      "optuna": "5.1.0",
+      "pandas": "3.1.2",
+      "scikit_learn": "1.10.0",
+      "xgboost": "3.4.1"
+    },
+    "python": "3.14.5",
+    "working_tree_clean": true
+  },
+  "created_at_utc": "2026-12-21T20:33:24+00:00",
+  "dataset": {
+    "features": "set-a-v1",
+    "label_manifest_sha256": "0a5ea44119620280936e9cf58329d26cb44a011f509d6f0c356bb77e593e0ad9",
+    "labels": "set-a-v2-labels",
+    "weather": {
+      "directory": "set-b-v1-lag0",
+      "max_age_minutes": 360,
+      "report_lag_minutes": 0,
+      "weather_sha256": "a5c1c0e6467fbb0f33045508297879a1eaa96010eb33beb819d903ba1e52ce57"
+    }
+  },
+  "feature_set": "B",
+  "holdout_used": false,
+  "preprocessing": "carrier, origin, and destination as categories with levels fixed on 2019-2021 rows; HHMM as minute of day; added columns numeric with missing values left as NaN",
+  "seed": 42,
+  "selection_rule": "per task, the family with the best Jan-Jun 2022 score across the listed runs",
+  "sign_offs": {
+    "author": null,
+    "reviewer": null
+  },
+  "slices": {
+    "airport": {
+      "airports": [
+        "ATL",
+        "BOS",
+        "CLT",
+        "DCA",
+        "DEN",
+        "DFW",
+        "DTW",
+        "EWR",
+        "IAH",
+        "LAS",
+        "LAX",
+        "LGA",
+        "MCO",
+        "MSP",
+        "ORD",
+        "PHL",
+        "PHX",
+        "SEA",
+        "SFO",
+        "SLC"
+      ],
+      "rule": "origin airport; the 20 busiest origins in 2019-2021, all others pooled as OTHER"
+    },
+    "missing_weather": {
+      "columns": [
+        "origin_wx_missing",
+        "destination_wx_missing"
+      ],
+      "rule": "origin or destination weather missing flag set"
+    },
+    "month": {
+      "rule": "origin-local service month of the holdout"
+    },
+    "season": {
+      "rule": "origin-local service month: DJF, MAM, JJA, SON"
+    }
+  },
+  "status": "pending_review",
+  "tasks": {
+    "cancellation": {
+      "best_params": {
+        "depth": 8,
+        "l2": 7.286653737491043,
+        "learning_rate": 0.034847597967739355,
+        "n_estimators": 400
+      },
+      "brier_on_threshold_window": {
+        "calibrated": 0.023335677788541568,
+        "raw": 0.022457074010721282
+      },
+      "calibration_note": null,
+      "calibrator": {
+        "intercept": 1.9207934992269473,
+        "slope": 1.5223480823254294
+      },
+      "counts": {
+        "calibration_2022_jul_sep": {
+          "negative": 174593,
+          "positive": 3342
+        },
+        "selection_2022_jan_jun": {
+          "negative": 327366,
+          "positive": 10903
+        },
+        "threshold_2022_oct_dec": {
+          "negative": 167453,
+          "positive": 4203
+        }
+      },
+      "family": "catboost",
+      "max_difference_from_run": 0.0,
+      "metrics": {
+        "calibration_2022_jul_sep": {
+          "at_0.5": {
+            "average_precision": 0.11834804662826444,
+            "brier": 0.01777155949325867,
+            "confusion_matrix": {
+              "fn": 3330,
+              "fp": 2,
+              "tn": 174591,
+              "tp": 12
+            },
+            "eligible_count": 177935,
+            "f1": 0.007151370679380214,
+            "positive_count": 3342,
+            "positive_prevalence": 0.01878213954533959,
+            "precision": 0.8571428571428571,
+            "recall": 0.003590664272890485,
+            "roc_auc": 0.7159848530412886,
+            "threshold": 0.5
+          },
+          "at_threshold": {
+            "average_precision": 0.11834804662826444,
+            "brier": 0.01777155949325867,
+            "confusion_matrix": {
+              "fn": 3041,
+              "fp": 574,
+              "tn": 174019,
+              "tp": 301
+            },
+            "eligible_count": 177935,
+            "f1": 0.14275551339815035,
+            "positive_count": 3342,
+            "positive_prevalence": 0.01878213954533959,
+            "precision": 0.344,
+            "recall": 0.090065828845003,
+            "roc_auc": 0.7159848530412886,
+            "threshold": 0.08704502848732552
+          }
+        },
+        "selection_2022_jan_jun": {
+          "at_0.5": {
+            "average_precision": 0.18075648179700216,
+            "brier": 0.029036732056127345,
+            "confusion_matrix": {
+              "fn": 10617,
+              "fp": 60,
+              "tn": 327306,
+              "tp": 286
+            },
+            "eligible_count": 338269,
+            "f1": 0.05084896435238688,
+            "positive_count": 10903,
+            "positive_prevalence": 0.032231744558324886,
+            "precision": 0.8265895953757225,
+            "recall": 0.026231312482802898,
+            "roc_auc": 0.6730179394719724,
+            "threshold": 0.5
+          },
+          "at_threshold": {
+            "average_precision": 0.18075648179700216,
+            "brier": 0.029036732056127345,
+            "confusion_matrix": {
+              "fn": 8412,
+              "fp": 7772,
+              "tn": 319594,
+              "tp": 2491
+            },
+            "eligible_count": 338269,
+            "f1": 0.23537749220447887,
+            "positive_count": 10903,
+            "positive_prevalence": 0.032231744558324886,
+            "precision": 0.24271655461366073,
+            "recall": 0.2284692286526644,
+            "roc_auc": 0.6730179394719724,
+            "threshold": 0.08704502848732552
+          }
+        },
+        "threshold_2022_oct_dec": {
+          "at_0.5": {
+            "average_precision": 0.14575719129587555,
+            "brier": 0.022457074010721282,
+            "confusion_matrix": {
+              "fn": 4075,
+              "fp": 103,
+              "tn": 167350,
+              "tp": 128
+            },
+            "eligible_count": 171656,
+            "f1": 0.05773567884528642,
+            "positive_count": 4203,
+            "positive_prevalence": 0.024485016544717342,
+            "precision": 0.5541125541125541,
+            "recall": 0.030454437306685702,
+            "roc_auc": 0.7277609463391121,
+            "threshold": 0.5
+          },
+          "at_threshold": {
+            "average_precision": 0.14575719129587555,
+            "brier": 0.022457074010721282,
+            "confusion_matrix": {
+              "fn": 3249,
+              "fp": 3344,
+              "tn": 164109,
+              "tp": 954
+            },
+            "eligible_count": 171656,
+            "f1": 0.22444418303728972,
+            "positive_count": 4203,
+            "positive_prevalence": 0.024485016544717342,
+            "precision": 0.2219637040483946,
+            "recall": 0.22698072805139186,
+            "roc_auc": 0.7277609463391121,
+            "threshold": 0.08704502848732552
+          }
+        }
+      },
+      "model_file": "models/cancellation.joblib",
+      "model_sha256": "1c009c2cc7a205eab69edb5084a46473ecb328a13ecd84606130ce33eca8eb6f",
+      "regression_objective": "squared",
+      "run": "boosted-set-b-v1-lag0",
+      "scores_used": "raw",
+      "selection_score": 0.1805140546885713,
+      "threshold": 0.08704502848732552,
+      "threshold_note": null,
+      "train_rows": 1848655
+    },
+    "delay_15": {
+      "best_params": {
+        "depth": 8,
+        "l2": 7.286653737491043,
+        "learning_rate": 0.034847597967739355,
+        "n_estimators": 400
+      },
+      "brier_on_threshold_window": {
+        "calibrated": 0.14922756010283955,
+        "raw": 0.1529084886151213
+      },
+      "calibration_note": null,
+      "calibrator": {
+        "intercept": 0.466057723685219,
+        "slope": 1.1192117475567958
+      },
+      "counts": {
+        "calibration_2022_jul_sep": {
+          "negative": 137392,
+          "positive": 37201
+        },
+        "selection_2022_jan_jun": {
+          "negative": 256175,
+          "positive": 71191
+        },
+        "threshold_2022_oct_dec": {
+          "negative": 133162,
+          "positive": 34291
+        }
+      },
+      "family": "catboost",
+      "max_difference_from_run": 0.0,
+      "metrics": {
+        "calibration_2022_jul_sep": {
+          "at_0.5": {
+            "average_precision": 0.41884985146630416,
+            "brier": 0.14985851922613913,
+            "confusion_matrix": {
+              "fn": 32793,
+              "fp": 2974,
+              "tn": 134418,
+              "tp": 4408
+            },
+            "eligible_count": 174593,
+            "f1": 0.1977435345310993,
+            "positive_count": 37201,
+            "positive_prevalence": 0.21307268905397123,
+            "precision": 0.5971281495529667,
+            "recall": 0.11849143840219349,
+            "roc_auc": 0.7100011457724017,
+            "threshold": 0.5
+          },
+          "at_threshold": {
+            "average_precision": 0.41884985146630416,
+            "brier": 0.14985851922613913,
+            "confusion_matrix": {
+              "fn": 11779,
+              "fp": 52039,
+              "tn": 85353,
+              "tp": 25422
+            },
+            "eligible_count": 174593,
+            "f1": 0.4434250231114057,
+            "positive_count": 37201,
+            "positive_prevalence": 0.21307268905397123,
+            "precision": 0.32819096061243724,
+            "recall": 0.6833687266471331,
+            "roc_auc": 0.7100011457724017,
+            "threshold": 0.1975983152980145
+          }
+        },
+        "selection_2022_jan_jun": {
+          "at_0.5": {
+            "average_precision": 0.3973103129689218,
+            "brier": 0.15604177550668183,
+            "confusion_matrix": {
+              "fn": 67150,
+              "fp": 2491,
+              "tn": 253684,
+              "tp": 4041
+            },
+            "eligible_count": 327366,
+            "f1": 0.10398466348442546,
+            "positive_count": 71191,
+            "positive_prevalence": 0.21746607772340437,
+            "precision": 0.6186466625842009,
+            "recall": 0.05676279304968325,
+            "roc_auc": 0.6924145128851384,
+            "threshold": 0.5
+          },
+          "at_threshold": {
+            "average_precision": 0.3973103129689218,
+            "brier": 0.15604177550668183,
+            "confusion_matrix": {
+              "fn": 28772,
+              "fp": 80684,
+              "tn": 175491,
+              "tp": 42419
+            },
+            "eligible_count": 327366,
+            "f1": 0.43664755473663625,
+            "positive_count": 71191,
+            "positive_prevalence": 0.21746607772340437,
+            "precision": 0.3445813668229044,
+            "recall": 0.5958477897487042,
+            "roc_auc": 0.6924145128851384,
+            "threshold": 0.1975983152980145
+          }
+        },
+        "threshold_2022_oct_dec": {
+          "at_0.5": {
+            "average_precision": 0.3846350908309548,
+            "brier": 0.14922756010283955,
+            "confusion_matrix": {
+              "fn": 32413,
+              "fp": 1020,
+              "tn": 132142,
+              "tp": 1878
+            },
+            "eligible_count": 167453,
+            "f1": 0.10099760681922074,
+            "positive_count": 34291,
+            "positive_prevalence": 0.20477984867395627,
+            "precision": 0.6480331262939959,
+            "recall": 0.05476655682248987,
+            "roc_auc": 0.6918783062089966,
+            "threshold": 0.5
+          },
+          "at_threshold": {
+            "average_precision": 0.3846350908309548,
+            "brier": 0.14922756010283955,
+            "confusion_matrix": {
+              "fn": 14469,
+              "fp": 39735,
+              "tn": 93427,
+              "tp": 19822
+            },
+            "eligible_count": 167453,
+            "f1": 0.4224277555195636,
+            "positive_count": 34291,
+            "positive_prevalence": 0.20477984867395627,
+            "precision": 0.3328240173279379,
+            "recall": 0.5780525502318392,
+            "roc_auc": 0.6918783062089966,
+            "threshold": 0.1975983152980145
+          }
+        }
+      },
+      "model_file": "models/delay_15.joblib",
+      "model_sha256": "d396715ba7f119d77d9c92379e10fd4f71e76f65eef578935a956c1d23752c0a",
+      "regression_objective": "squared",
+      "run": "boosted-set-b-v1-lag0",
+      "scores_used": "calibrated",
+      "selection_score": 0.39139451803286607,
+      "threshold": 0.1975983152980145,
+      "threshold_note": null,
+      "train_rows": 1795772
+    },
+    "delay_minutes": {
+      "best_params": {
+        "l2": 0.09582573390433524,
+        "learning_rate": 0.10425924777088344,
+        "min_child_samples": 59,
+        "n_estimators": 350,
+        "num_leaves": 107
+      },
+      "counts": {
+        "calibration_2022_jul_sep": {
+          "flights": 174593
+        },
+        "selection_2022_jan_jun": {
+          "flights": 327366
+        },
+        "threshold_2022_oct_dec": {
+          "flights": 167453
+        }
+      },
+      "family": "lightgbm",
+      "max_difference_from_run": 0.0,
+      "metrics": {
+        "calibration_2022_jul_sep": {
+          "model": {
+            "by_observed_delay": {
+              "15_to_59": {
+                "count": 24621,
+                "mae_minutes": 30.06037802826797,
+                "mean_signed_residual_minutes": -30.030206734447006
+              },
+              "60_plus": {
+                "count": 12580,
+                "mae_minutes": 135.63084932696248,
+                "mean_signed_residual_minutes": -135.63084932696248
+              },
+              "no_delay": {
+                "count": 107035,
+                "mae_minutes": 0.142231442057518,
+                "mean_signed_residual_minutes": 0.142231442057518
+              },
+              "under_15": {
+                "count": 30357,
+                "mae_minutes": 5.863408266199796,
+                "mean_signed_residual_minutes": -5.642570678141688
+              }
+            },
+            "eligible_count": 174593,
+            "mae_minutes": 15.11842902696458,
+            "r2": -0.08011609181655732,
+            "rmse_minutes": 52.3130615991892
+          },
+          "train_median": {
+            "by_observed_delay": {
+              "15_to_59": {
+                "count": 24621,
+                "mae_minutes": 31.03931603103042,
+                "mean_signed_residual_minutes": -31.03931603103042
+              },
+              "60_plus": {
+                "count": 12580,
+                "mae_minutes": 136.9487281399046,
+                "mean_signed_residual_minutes": -136.9487281399046
+              },
+              "no_delay": {
+                "count": 107035,
+                "mae_minutes": 0.0,
+                "mean_signed_residual_minutes": 0.0
+              },
+              "under_15": {
+                "count": 30357,
+                "mae_minutes": 6.141845373389993,
+                "mean_signed_residual_minutes": -6.141845373389993
+              }
+            },
+            "eligible_count": 174593,
+            "mae_minutes": 15.312652855498216,
+            "r2": -0.0925445898455921,
+            "rmse_minutes": 52.61317431253862
+          }
+        },
+        "selection_2022_jan_jun": {
+          "model": {
+            "by_observed_delay": {
+              "15_to_59": {
+                "count": 47298,
+                "mae_minutes": 30.210873436884636,
+                "mean_signed_residual_minutes": -30.202218393863657
+              },
+              "60_plus": {
+                "count": 23893,
+                "mae_minutes": 137.8065821059772,
+                "mean_signed_residual_minutes": -137.8065821059772
+              },
+              "no_delay": {
+                "count": 197333,
+                "mae_minutes": 0.1120327332569758,
+                "mean_signed_residual_minutes": 0.1120327332569758
+              },
+              "under_15": {
+                "count": 58842,
+                "mae_minutes": 5.926803703710335,
+                "mean_signed_residual_minutes": -5.806123160129013
+              }
+            },
+            "eligible_count": 327366,
+            "mae_minutes": 15.555614501693533,
+            "r2": -0.08684260426307144,
+            "rmse_minutes": 53.207047552145525
+          },
+          "train_median": {
+            "by_observed_delay": {
+              "15_to_59": {
+                "count": 47298,
+                "mae_minutes": 30.873356167279802,
+                "mean_signed_residual_minutes": -30.873356167279802
+              },
+              "60_plus": {
+                "count": 23893,
+                "mae_minutes": 138.5643912442975,
+                "mean_signed_residual_minutes": -138.5643912442975
+              },
+              "no_delay": {
+                "count": 197333,
+                "mae_minutes": 0.0,
+                "mean_signed_residual_minutes": 0.0
+              },
+              "under_15": {
+                "count": 58842,
+                "mae_minutes": 6.168807994289793,
+                "mean_signed_residual_minutes": -6.168807994289793
+              }
+            },
+            "eligible_count": 327366,
+            "mae_minutes": 15.682606012841896,
+            "r2": -0.09442017414255877,
+            "rmse_minutes": 53.392207669171
+          }
+        },
+        "threshold_2022_oct_dec": {
+          "model": {
+            "by_observed_delay": {
+              "15_to_59": {
+                "count": 23333,
+                "mae_minutes": 29.859014512405427,
+                "mean_signed_residual_minutes": -29.851943780165996
+              },
+              "60_plus": {
+                "count": 10958,
+                "mae_minutes": 143.39734476130909,
+                "mean_signed_residual_minutes": -143.39734476130909
+              },
+              "no_delay": {
+                "count": 102787,
+                "mae_minutes": 0.13004520108771656,
+                "mean_signed_residual_minutes": 0.13004520108771656
+              },
+              "under_15": {
+                "count": 30375,
+                "mae_minutes": 5.8484605880008855,
+                "mean_signed_residual_minutes": -5.726898786650616
+              }
+            },
+            "eligible_count": 167453,
+            "mae_minutes": 14.685090359426889,
+            "r2": -0.079065659140094,
+            "rmse_minutes": 52.70177261287633
+          },
+          "train_median": {
+            "by_observed_delay": {
+              "15_to_59": {
+                "count": 23333,
+                "mae_minutes": 30.472206745810656,
+                "mean_signed_residual_minutes": -30.472206745810656
+              },
+              "60_plus": {
+                "count": 10958,
+                "mae_minutes": 143.98402993246944,
+                "mean_signed_residual_minutes": -143.98402993246944
+              },
+              "no_delay": {
+                "count": 102787,
+                "mae_minutes": 0.0,
+                "mean_signed_residual_minutes": 0.0
+              },
+              "under_15": {
+                "count": 30375,
+                "mae_minutes": 6.130139917695473,
+                "mean_signed_residual_minutes": -6.130139917695473
+              }
+            },
+            "eligible_count": 167453,
+            "mae_minutes": 14.780195039802214,
+            "r2": -0.08487069447128448,
+            "rmse_minutes": 52.843341984952936
+          }
+        }
+      },
+      "model_file": "models/delay_minutes.joblib",
+      "model_sha256": "65f172d1bd264b2519a69d259915f9785df21044c891d5975b2c392fe2e86ff1",
+      "regression_objective": "absolute",
+      "run": "boosted-set-b-v1-lag0-abs",
+      "selection_score": 15.517084010147284,
+      "train_median_minutes": 0.0,
+      "train_rows": 1795772
+    }
+  },
+  "threshold_rule": "highest F1 on Oct-Dec 2022, ties to the higher threshold; 0.5 if a class is missing",
+  "training": "2019-01-01 through 2021-12-31",
+  "windows": {
+    "calibration_2022_jul_sep": {
+      "from": "2022-07-01",
+      "to": "2022-09-30"
+    },
+    "selection_2022_jan_jun": {
+      "from": "2022-01-01",
+      "to": "2022-06-30"
+    },
+    "threshold_2022_oct_dec": {
+      "from": "2022-10-01",
+      "to": "2022-12-31"
+    }
+  }
+}

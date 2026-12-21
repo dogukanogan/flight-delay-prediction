@@ -104,6 +104,29 @@ The command refuses to run with uncommitted changes, so the manifest names the e
 
 Model files (about 8 MB) and scores are not in Git. The manifest copy in `frozen/` is. A rerun reproduces the same predictions, but CatBoost model files can differ in bytes, so the `model_sha256` values identify a file, not a result.
 
+## Ablation models (Set A and Set B)
+
+The comparison of feature sets on 2023 needs frozen models for Set A and Set B too, so they were frozen the same way: same training rows, seed, and rules, each with the best family per task from its own 2022 tuning run, and absolute-error regressors for delay minutes. Their manifests are [`frozen/freeze_manifest_set_a.json`](../frozen/freeze_manifest_set_a.json) and [`frozen/freeze_manifest_set_b.json`](../frozen/freeze_manifest_set_b.json), with the same sign-off fields. Set C stays the primary model.
+
+Frozen models on the 2022 windows (the F1 values use each task's own threshold; the Oct–Dec window is the one the threshold was tuned on):
+
+| Task | Set | Family | Scores | Threshold | F1 Jan–Jun | F1 Jul–Sep | F1 Oct–Dec |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| Cancellation | A | CatBoost | raw | 0.0392 | 0.074 | 0.054 | 0.078 |
+| | B | CatBoost | raw | 0.0870 | 0.235 | 0.143 | 0.224 |
+| | C | CatBoost | calibrated | 0.3147 | 0.327 | 0.230 | 0.511 |
+| Delay ≥ 15 min | A | CatBoost | calibrated | 0.2010 | 0.417 | 0.427 | 0.392 |
+| | B | CatBoost | calibrated | 0.1976 | 0.437 | 0.443 | 0.422 |
+| | C | CatBoost | calibrated | 0.2232 | 0.470 | 0.471 | 0.462 |
+
+| Delay minutes (LightGBM, absolute error) | MAE Jan–Jun | MAE Jul–Sep | MAE Oct–Dec |
+| --- | ---: | ---: | ---: |
+| Set A | 15.58 | 15.19 | 14.70 |
+| Set B | 15.56 | 15.12 | 14.69 |
+| Set C | 15.10 | 14.67 | 14.24 |
+
+With the absolute-error objective, weather barely changes the minutes MAE (about 0.07 minutes), and most of the gain comes from Set C. That differs from the squared-error runs, where weather helped and Set C hurt, so the claim about the order A, B, C for delay minutes is judged on these frozen models.
+
 ## Slices
 
 The manifest fixes the subgroup definitions for the holdout report: origin airport (the 20 busiest origins in 2019–2021, others pooled), season (DJF, MAM, JJA, SON), month, and missing weather (an origin or destination weather flag set).
