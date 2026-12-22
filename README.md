@@ -29,6 +29,8 @@ flights (eight delay eligible). Outputs are removed automatically. No credential
 or external datasets are needed. The full suite also exercises synthetic weather,
 rolling features, boosted training, comparisons and freezing.
 
+The one-time 2023 run and its rehearsal are described in [holdout scoring](docs/HOLDOUT_SCORING.md).
+
 Follow the [reproduction guide](docs/REPRODUCIBILITY.md) for source attribution,
 checksums, real-data commands, validation tables, saved models, troubleshooting
 and the current limits on reproducing figures and the demo.
