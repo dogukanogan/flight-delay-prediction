@@ -61,6 +61,8 @@ def main() -> int:
                          default=("catboost", "lightgbm", "xgboost"), help="Model families to run.")
     boosted.add_argument("--trials", type=int, default=12, help="Optuna trials per family and task.")
     boosted.add_argument("--tune-rows", type=int, default=300_000, help="Training rows used while tuning.")
+    boosted.add_argument("--save-models", action="store_true",
+                         help="Save fitted encoders and estimators for each task and family.")
     boosted.add_argument("--seed", type=int, default=42)
     boosted.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
@@ -160,7 +162,7 @@ def main() -> int:
                 args.features, args.labels, args.output, args.trials, args.tune_rows,
                 args.seed, args.baselines, families=tuple(args.families), weather=args.weather_features, set_c=args.set_c_features,
                 regression_objective=args.regression_objective,
-                only_tasks=tuple(args.tasks) if args.tasks else None,
+                only_tasks=tuple(args.tasks) if args.tasks else None, save_models=args.save_models,
             )
             for task, summary in manifest["tasks"].items():
                 print(f"{task}: {summary['train_eligible_count']:,} training rows, "

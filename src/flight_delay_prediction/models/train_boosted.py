@@ -20,6 +20,7 @@ import xgboost
 
 from ..data.dataset import attach_set_c, attach_weather, load_split
 from ..evaluation.metrics import classification_metrics, regression_metrics
+from .artifacts import artifact_metadata, save_model
 from .baselines import TASKS, model_inputs
 from .boosted import FAMILIES, BoostedEncoder, make_model, predict, suggest_params
 from .train_baselines import _git_commit
@@ -36,6 +37,7 @@ def run_boosted(
     seed: int = 42, baselines: Path | None = None, families: tuple[str, ...] = FAMILIES,
     weather: Path | None = None, set_c: Path | None = None,
     regression_objective: str = "squared", only_tasks: tuple[str, ...] | None = None,
+    save_models: bool = False,
 ) -> dict:
     """Tune each family with the same Optuna budget, refit on all training rows, score 2022."""
     if output.exists() or output.is_symlink():
@@ -112,6 +114,9 @@ def run_boosted(
                 print(f"{name} {family}: selection score {best['score']:.4f}, "
                       f"final fit {summary['families'][family]['final_fit_and_score_seconds']} s",
                       file=sys.stderr, flush=True)
+                if save_models:
+                    summary["families"][family].update(save_model(
+                        result, name, family, encoder, model, _feature_set(weather, set_c)))
                 del frames, model
             if baselines is not None:
                 summary["baselines"] = _baseline_metrics(baselines, name, task["kind"], score_rows, selection)
@@ -158,6 +163,10 @@ def run_boosted(
                         "weather and Set C columns numeric with missing values left as NaN",
             "tasks": tasks,
         }
+        if save_models:
+            splits = json.loads(manifest_path.read_text(encoding="utf-8"))["splits"]
+            manifest.update(artifact_metadata(output.name, extra),
+                            training=splits["train"], validation=splits["validation"])
         (result / "metrics.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         result.rename(output)
     return manifest
