@@ -2,29 +2,47 @@
 
 A CENG 480 project that studies cancellation risk, departure delay probability, and expected delay minutes for U.S. domestic flights. The prediction cutoff is 60 minutes before scheduled departure.
 
-## Getting started
+## Reproduce a small run
 
-Run from the repository root with Python 3.11 or later.
+Use CPython 3.11 (the CI version), Git and a POSIX shell. The package supports
+Python 3.11 or newer. The exact runtime pins target 3.11. On macOS install the
+OpenMP runtime with `brew install libomp` if needed.
 
 ```sh
-python3 -m venv .venv
+git clone https://github.com/dogukanogan/flight-delay-prediction.git
+cd flight-delay-prediction
+python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
+python -m pip install -r requirements.txt -e .
+python -m pip check
 python -m flight_delay_prediction check-config
+python -m unittest discover -s tests -p test_smoke.py -v
 python -m unittest discover -s tests -v
 ```
 
-The configuration check reads the study cutoff and split dates from `configs/data/study.toml`. The [Kaggle ingestion guide](docs/KAGGLE_INGESTION.md) shows how to stage the raw archive as monthly Parquet files. The [Set A guide](docs/SET_A_SCHEDULE.md) shows how to build the schedule features, and the [labels guide](docs/SET_A_LABELS.md) shows how to build and load the matched labels, and the [baselines guide](docs/SET_A_BASELINES.md) shows how to train and evaluate the Set A baselines, and the [boosted models guide](docs/SET_A_BOOSTED.md) shows how to tune and compare CatBoost, LightGBM, and XGBoost, and the [weather guide](docs/SET_B_WEATHER.md) shows how to build the cutoff-safe weather features, and the [A versus B comparison](docs/FEATURE_SET_COMPARISON.md) shows what the weather adds, and [Set C](docs/SET_C_FEATURES.md) adds calendar, traffic, and rolling statistics. [Calibration and the freeze](docs/CALIBRATION_AND_FREEZE.md) fixes the models before 2023 is scored, and the [success criteria](docs/SUCCESS_CRITERIA.md) say how the result will be judged. Model training and the demo will be implemented under the paths below.
+Run from the repository root. Expect a 60-minute cutoff and `OK` from both
+test commands. The smoke test creates a temporary 15-flight ZIP, stages it,
+builds Set A and labels, fits all baseline tasks and checks saved predictions
+against Brier scores and MAE. It uses five training flights and ten validation
+flights (eight delay eligible). Outputs are removed automatically. No credentials
+or external datasets are needed. The full suite also exercises synthetic weather,
+rolling features, boosted training, comparisons and freezing.
+
+Follow the [reproduction guide](docs/REPRODUCIBILITY.md) for source attribution,
+checksums, real-data commands, validation tables, saved models, troubleshooting
+and the current limits on reproducing figures and the demo.
+
+## Repository layout
 
 | Path | Purpose |
 | --- | --- |
 | `src/flight_delay_prediction/data/` and `features/` | Input data, dataset contracts, and cutoff-safe feature engineering |
-| `src/flight_delay_prediction/models/` and `evaluation/` | Training, inference, scoring, and model comparison |
+| `src/flight_delay_prediction/models/` and `evaluation/` | Training, validation, model comparison and freezing |
 | `configs/data/` and `configs/models/` | Study settings and future experiment specifications |
-| `tests/` | Automated checks and future synthetic fixtures |
+| `tests/` | Automated checks and synthetic fixtures |
 | `notebooks/` | Exploratory analysis |
-| `app/` | Historical flight demo |
-| `reports/` | Results and figures selected for version control |
+| `app/` | Planned historical replay demo (#7) |
+| `reports/` | Reserved for reports and figures (#15 and #17) |
 | `data/` and `artifacts/` | Local inputs and generated outputs, ignored by Git |
 
 ## Project plan
