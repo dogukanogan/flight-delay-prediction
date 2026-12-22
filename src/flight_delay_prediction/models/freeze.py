@@ -13,15 +13,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import joblib
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 from sklearn.linear_model import LogisticRegression
 
 from ..data.dataset import attach_set_c, attach_weather, load_split
-from ..data.fixture import SET_A_COLUMNS
 from ..evaluation.metrics import classification_metrics, regression_metrics
+from .artifacts import artifact_metadata, save_model
 from .baselines import TASKS
 from .boosted import BoostedEncoder, make_model, predict
 from .train_boosted import _feature_set, _inputs
@@ -137,16 +136,14 @@ def freeze_experiment(
             if difference > REPRODUCTION_TOLERANCE:
                 raise ValueError(f"{name}: the refit differs from {run.name} by {difference:g}.")
 
-            path = result / "models" / f"{name}.joblib"
-            joblib.dump({"task": name, "kind": task["kind"], "family": family, "encoder": encoder,
-                         "model": model, "extra_columns": list(extra), "feature_set": expected}, path)
+            saved = save_model(result, name, family, encoder, model, expected, frozen=True)
             masks = {key: ((score_rows["service_date"] >= low) & (score_rows["service_date"] <= high)).to_numpy()
                      for key, (low, high) in WINDOWS.items()}
             entry = {
                 "run": run.name, "family": family, "regression_objective": objective,
                 "best_params": summary["best_params"], "selection_score": summary["selection_score"],
-                "train_rows": int(len(fit_rows)), "model_file": f"models/{name}.joblib",
-                "model_sha256": _sha256(path), "max_difference_from_run": difference,
+                "train_rows": int(len(fit_rows)), **saved,
+                "max_difference_from_run": difference,
                 "counts": _counts(task["kind"], y, masks),
             }
             scores = {"flight_id": score_rows["flight_id"].to_numpy(), "service_date": score_rows["service_date"].dt.date.to_numpy(),
@@ -174,7 +171,7 @@ def freeze_experiment(
                      "python": platform.python_version(), "packages": _versions()},
             "dataset": _dataset(features, labels, weather, set_c),
             "feature_set": expected,
-            "allowlist": {"schedule": list(SET_A_COLUMNS), "added_numeric": list(extra)},
+            **artifact_metadata(output.name, extra),
             "preprocessing": "carrier, origin, and destination as categories with levels fixed on 2019-2021 rows; "
                              "HHMM as minute of day; added columns numeric with missing values left as NaN",
             "seed": seed,
