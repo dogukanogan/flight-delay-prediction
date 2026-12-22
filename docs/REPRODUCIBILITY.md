@@ -8,7 +8,7 @@ Use a clean checkout for a freeze. All output directories must be new.
 ## Environment
 
 CI installs the project and [exact runtime pins](../requirements.txt) together
-on Python 3.11. [pyproject.toml](../pyproject.toml) declares direct dependencies
+on Python 3.14. [pyproject.toml](../pyproject.toml) declares direct dependencies
 and minimum versions. The pins include transitive packages and platform markers
 for Linux NCCL (XGBoost) and Windows colorama. CPU training is sufficient.
 Use a machine with room for the ZIP, monthly Parquet partitions, predictions
@@ -18,11 +18,13 @@ First imports can take longer. The [Set A run](SET_A_BOOSTED.md) previously
 took about 12 minutes and [Set B](FEATURE_SET_COMPARISON.md) about 30 minutes
 on a 10-core laptop. These are historical estimates.
 
-The Python 3.11 pins differ from the Python 3.14.5 environment recorded in
-[the reference freeze](../frozen/freeze_manifest.json), including NumPy,
-scikit-learn and XGBoost. Refit and score in one environment. Compare scores
-and cohort membership across runs. Expect timestamps, model hashes and
-potentially numeric results to differ across builds or platforms.
+The pins match the Python 3.14 environment recorded in
+[the reference freeze](../frozen/freeze_manifest.json). The model loader refuses
+a frozen model when Python (major and minor), NumPy, scikit-learn, pandas or the
+model's own library differs from that record, so install from the pins to load
+frozen models. Model file bytes and timestamps can differ across builds or
+platforms even when predictions match. Compare scores and cohort membership
+across runs.
 
 ## Inputs and access
 

@@ -89,7 +89,7 @@ Full tables are in [Set A boosted](SET_A_BOOSTED.md) and [A versus B](FEATURE_SE
 
 | Issue or PR | What it delivered |
 | --- | --- |
-| Scaffold, CI, audit, data contract | Package, Python 3.11 CI, Kaggle audit, schedule contract, synthetic fixture |
+| Scaffold, CI, audit, data contract | Package, Python CI, Kaggle audit, schedule contract, synthetic fixture |
 | Kaggle ingestion | 56 monthly Parquet partitions, zero rejects |
 | Set A features and labels | Stable flight IDs, UTC cutoff, splits, matched labels, dataset manifest, development loader |
 | Baselines | Prevalence, median, logistic and linear regression, shared metrics |
