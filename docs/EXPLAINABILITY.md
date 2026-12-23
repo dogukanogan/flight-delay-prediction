@@ -99,7 +99,7 @@ Here service is the already loaded InferenceService, and the feature mappings
 come from ReplayStore.inputs. This call shares the validated routing policy,
 including weather staleness, cutoff checks and Set A fallback. No outcomes are
 needed. The Streamlit Local explanation expander calls the same function on
-demand and displays the largest 12 contributions. Both delay tasks remain
+demand and displays up to six positive and six negative contributions. Both delay tasks remain
 conditional on operation. The figure CLI chooses cancellation explanations for
 canceled flights using archived outcomes, independently of inference.
 

@@ -3,10 +3,12 @@
 import json
 import os
 from html import escape
+from numbers import Real
 from pathlib import Path
 from time import perf_counter
 from zoneinfo import ZoneInfo
 
+import pandas as pd
 import streamlit as st
 
 from flight_delay_prediction.__main__ import DEFAULT_CONFIG
@@ -16,7 +18,7 @@ from flight_delay_prediction.models.inference import InferenceService
 from flight_delay_prediction.models.explain import explain_flight
 
 st.set_page_config(page_title="Flight replay · CENG 480", page_icon="✈️", layout="wide")
-ERRORS = (OSError, ValueError, LookupError, TypeError, ImportError, EOFError)
+ERRORS = (OSError, ValueError, LookupError, TypeError, ImportError, EOFError, RuntimeError)
 
 
 @st.cache_resource(show_spinner="Verifying model bundles…")
@@ -36,6 +38,19 @@ def search(store, *filters):
 @st.cache_data(max_entries=64, ttl=300, show_spinner=False)
 def inputs(store, key, feature_set):
     return store.inputs(key, feature_set)
+
+
+@st.cache_data(max_entries=128, ttl=300, show_spinner="Calculating native TreeSHAP…")
+def cached_explanation(_service, model_identity, task, schedule, weather, context):
+    # Identity includes both bundles and their selected task models. Inputs are
+    # hashed too, so changed observations or cutoffs cannot reuse a result.
+    return explain_flight(_service, task, schedule, weather=weather, context=context)
+
+
+def explanation_identity(service):
+    return tuple((bundle.version, tuple((task, model.model_version)
+                                        for task, model in bundle.models.items()))
+                 for bundle in (service, service.fallback) if bundle is not None)
 
 
 def select_flight(store, examples):
@@ -122,7 +137,7 @@ def predictions(result):
     first, second, third = st.columns(3)
     with first:
         probability("Cancellation risk", result.cancellation_probability, "cancellation", result,
-                    "Cancel", "Operate")
+                    "Above cancellation threshold", "Below cancellation threshold")
     with second:
         probability("Delay ≥ 15 min if operated", result.delay_15_probability_if_operated, "delay_15",
                     result, "≥ 15 min", "< 15 min")
@@ -130,20 +145,29 @@ def predictions(result):
         st.metric("Delay if operated", f"{result.delay_minutes_if_operated:.1f} min")
         st.write("Nonnegative departure delay")
         st.caption(f"Regression · {result.families['delay_minutes']}")
-    st.caption("Cancellation is retrospective schedule-level risk. The dataset lacks cancellation announcement times.")
+    st.caption("Cancellation probability estimates retrospective schedule-level risk. "
+               "Cancellation announcement times are unavailable, so the model cannot tell "
+               "whether cancellation was already known at cutoff.")
 
 
 def details(row, weather, result, elapsed):
     if result.fallback_used:
         st.warning("Weather unavailable or too old. All three estimates use the schedule-only Set A models.")
+    elif result.stale_weather:
+        st.warning("A weather observation is stale but within the allowed age. The selected weather model is still used.")
     left, right = st.columns(2)
     with left.container(border=True):
         st.markdown("**Weather at cutoff**")
         for side in ("origin", "destination"):
             observation = weather.get(f"{side}_wx_obs_time_utc") if weather else None
             if observation:
-                status = "Stale" if weather[f"{side}_wx_stale"] else "Available"
+                status = "Stale observation" if weather[f"{side}_wx_stale"] else "Recorded observation"
                 status += f" · {observation:%d %b %Y %H:%M} UTC"
+                age = weather.get(f"{side}_wx_age_minutes")
+                if age is not None:
+                    status += f" · {age:g} min old"
+                if result.fallback_used:
+                    status += " · excluded from prediction"
             else:
                 status = "Not used" if result.missing_weather is None else "Missing"
             st.write(f"**{row[side]}** · {status}")
@@ -156,27 +180,81 @@ def details(row, weather, result, elapsed):
             st.json(result.families)
 
 
+FEATURE_LABELS = {
+    "carrier_dot_id": "Carrier (DOT ID)",
+    "origin": "Origin airport",
+    "destination": "Destination airport",
+    "minute_of_day": "Departure minute of day",
+    "scheduled_elapsed_minutes": "Scheduled flight duration (min)",
+    "distance_miles": "Distance (miles)",
+}
+
+
+def contribution_rows(explanation):
+    rows = []
+    for name, value, contribution in zip(explanation.features.columns,
+                                         explanation.features.iloc[0], explanation.contributions[0]):
+        label = FEATURE_LABELS.get(name, name.replace("_wx_", "_weather_").replace("_", " ").capitalize())
+        if pd.isna(value):
+            shown = "Missing / unseen"
+        elif isinstance(value, Real):
+            shown = f"{value:.5g}"
+        else:
+            shown = str(value)
+        rows.append({"Feature": label, "Encoded value": shown, "Contribution": float(contribution),
+                     "Model field": name})
+    positive = sorted((row for row in rows if row["Contribution"] > 0),
+                      key=lambda row: row["Contribution"], reverse=True)[:6]
+    negative = sorted((row for row in rows if row["Contribution"] < 0),
+                      key=lambda row: row["Contribution"])[:6]
+    return positive, negative
+
+
 def local_explanation(service, schedule, weather, context):
     with st.expander("Local explanation"):
-        if not st.checkbox("Calculate native TreeSHAP"):
+        if not st.checkbox("Calculate native TreeSHAP", key="enable_shap"):
             return
         tasks = {"Cancellation risk": "cancellation", "Delay ≥15 min if operated": "delay_15",
                  "Delay if operated (minutes)": "delay_minutes"}
-        task = tasks[st.selectbox("Explain a prediction", list(tasks))]
+        label = st.selectbox("Explain a prediction", list(tasks), key="explanation_task")
+        task = tasks[label]
         try:
-            explanation = explain_flight(service, task, schedule, weather=weather, context=context)
-        except (*ERRORS, RuntimeError) as exc:
+            explanation = cached_explanation(service, explanation_identity(service), task,
+                                             schedule, weather, context)
+        except ERRORS as exc:
             st.info(f"Explanation unavailable. {exc}")
             return
-        st.caption(f"Set {explanation.feature_set} · {explanation.family} · {explanation.scale}")
-        st.write(f"Base {explanation.expected[0]:.3g} → model output {explanation.raw_output[0]:.3g}")
-        rows = sorted(zip(explanation.features.columns, explanation.features.iloc[0],
-                          explanation.contributions[0]), key=lambda row: abs(row[2]), reverse=True)
-        st.dataframe([{"Feature": name, "Encoded value": str(value), "SHAP": float(contribution)}
-                      for name, value, contribution in rows[:12]], hide_index=True)
-        st.caption("Top 12 contributions by magnitude. Classifier log-odds precede calibration. "
-                   "Regression minutes precede clipping. SHAP describes model behavior and cannot establish causation.")
-
+        st.markdown(f"**{label}**")
+        path = " · schedule-only fallback" if explanation.fallback_used else ""
+        st.caption(f"Set {explanation.feature_set} · {explanation.family} · {explanation.scale}{path}")
+        st.caption(f"Run {explanation.run_id} · Task model version {explanation.model_version}")
+        st.write(f"Raw model output ({explanation.scale}): base {explanation.expected[0]:.3g} "
+                 f"→ {explanation.raw_output[0]:.3g}")
+        if task == "delay_minutes":
+            st.write(f"Displayed prediction after nonnegative clipping: {explanation.prediction[0]:.1f} min")
+        else:
+            policy = "sigmoid calibrated" if explanation.calibrated else "raw probability"
+            st.write(f"Displayed probability ({policy}): {explanation.prediction[0]:.1%}")
+            st.caption("Contributions are in log-odds before probability conversion and any calibration.")
+        st.caption("Positive values increase the raw model output. Negative values decrease it.")
+        positive, negative = contribution_rows(explanation)
+        left, right = st.columns(2)
+        for column, heading, rows in ((left, "Strongest positive contributions", positive),
+                                      (right, "Strongest negative contributions", negative)):
+            with column:
+                st.markdown(f"**{heading}**")
+                if rows:
+                    st.dataframe(rows, hide_index=True,
+                                 column_order=["Contribution", "Feature", "Encoded value"],
+                                 column_config={
+                                     "Contribution": st.column_config.NumberColumn(format="%+.4f", width="small"),
+                                     "Feature": st.column_config.TextColumn(width="medium"),
+                                     "Encoded value": st.column_config.TextColumn(width="small"),
+                                     "Model field": None,
+                                 })
+                else:
+                    st.caption("No contributions of this sign.")
+        st.caption("Up to six features per direction. SHAP describes model behavior and cannot establish causation.")
 
 
 def main():

@@ -38,19 +38,92 @@ with Ctrl+C. Use the local URL printed by Streamlit.
 3. Inspect the original observation timestamps, stale status and model information.
    Missing or expired weather can select the schedule-only fallback. The
    fallback's own thresholds, calibration and version apply.
-4. Enable **Reveal recorded outcome** to read the matching label after prediction.
-   A canceled flight only shows its cancellation status.
+4. Open **Local explanation**, enable **Calculate native TreeSHAP**, and choose
+   each prediction task. Inspect up to six positive and six negative contributions,
+   the encoded feature values, task model digest and additive output scale.
+   Classifiers explain log-odds before calibration. Regression explains minutes
+   before clipping. The displayed prediction is the actual service score.
+5. Enable **Reveal recorded outcome** after inspecting predictions. A canceled
+   flight only shows its cancellation status. Both delay estimates remain
+   hypothetical conditional predictions for a canceled flight.
+6. Select the missing-weather example and repeat the explanation. Verify the
+   warning, Set A feature path, fallback run and model digest. Try a malformed
+   ID or a valid ID absent from the development partition.
 
-Verified examples from the seeded demo on Python 3.14.0, Apple Silicon.
-Times are individual warm `InferenceService.predict` calls measured in AppTest,
-excluding lookup, model loading and rendering.
+Verified examples from the existing seeded synthetic demo (primary bundle
+`6488cb66f874…`, fallback `81e909e010c7…`). These are software-demonstration
+scores from the local saved bundles.
 
-| Scenario | Synthetic flight ID | Recorded outcome | Path | Time |
-| --- | --- | --- | --- | --- |
-| Ordinary | `2022-11-15\|99001\|3001\|JFK\|LAX\|1300` | 5 minutes early | B | 28 ms |
-| Delayed | `2022-11-15\|99001\|3000\|JFK\|LAX\|1000` | 40 minutes late | B | 28 ms |
-| Canceled | `2022-11-15\|99001\|3009\|JFK\|LAX\|1700` | Canceled | B | 30 ms |
-| Missing weather | `2022-11-15\|99001\|3006\|JFK\|BOS\|1200` | 40 minutes late | A fallback | 11 ms |
+| Scenario | Synthetic flight ID | Recorded outcome | Path | Cancellation | Delay ≥15 if operated | Delay if operated |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| Ordinary | `2022-11-15\|99001\|3001\|JFK\|LAX\|1300` | 5 min early | B | 14.5% | 35.4% | 36.9 min |
+| Delayed | `2022-11-15\|99001\|3000\|JFK\|LAX\|1000` | 40 min late | B | 15.6% | 37.2% | 22.3 min |
+| Canceled | `2022-11-15\|99001\|3009\|JFK\|LAX\|1700` | Canceled | B | 13.1% | 36.4% | 12.5 min |
+| Missing weather | `2022-11-15\|99001\|3006\|JFK\|BOS\|1200` | 40 min late | A fallback | 14.3% | 44.5% | 8.5 min |
+
+## Development verification and performance
+
+Measured on 23 December 2026 using macOS 27.3 (arm64), CPython 3.14.0,
+Streamlit 1.69.0, PyArrow 26.0.1, LightGBM 4.7.0, pandas 3.1.2 and NumPy 2.5.5.
+The model bundles contain three LightGBM task estimators each. All timings
+below are elapsed wall-clock milliseconds. They describe this small synthetic
+fixture and can vary with system load.
+
+```sh
+python tests/benchmark_replay.py --config artifacts/replay-demo/replay.json \
+  --cold 5 --predictions 20 --explanations 10
+```
+
+Cold loading constructs both services in a fresh Python process for each of
+five measurements, after initial Python/project imports. Median 69.8 ms,
+range 69.3–99.1 ms. Warm prediction includes validation and all three
+estimator scores. Each SHAP measurement covers one task and includes its
+validated preprocessing, native SHAP and prediction checks. The script warms
+each call before timing, retrieves feature rows once and excludes browser
+rendering, file lookup and Streamlit cache hits.
+
+| Scenario | All predictions (20 each) | Cancellation SHAP (10 each) | Delay ≥15 SHAP (10 each) | Delay minutes SHAP (10 each) |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary | 20.2 | 22.5 | 23.7 | 22.2 |
+| Delayed | 19.9 | 25.0 | 23.3 | 22.2 |
+| Canceled | 19.8 | 22.1 | 22.2 | 22.1 |
+| Missing weather | 7.0 | 8.2 | 8.1 | 8.1 |
+
+Table values are medians of 80 prediction measurements and 120 local explanation
+measurements overall. The command also emits minimum and maximum durations
+as JSON. The local explanation cache holds up to 128 entries for five minutes.
+Both manifest/model identities, task and actual input mappings form its key.
+AppTest verifies that switching back to a previously explained task or revealing
+the outcome reuses the cached explanation.
+
+System verification used the four seeded cases plus controlled weather/input
+fixtures. A 121-minute-old observation stays on Set B with a stale warning.
+A 361-minute-old observation falls back to Set A. Future observations,
+outcome-derived fields, missing required features, unknown IDs, missing bundles
+and mismatched checksums produce errors without a forecast. A failing SHAP
+call preserves the forecast and displays an explanation-specific message.
+The test suite checks prediction parity with the inference service and
+single-flight SHAP parity with the explanation service.
+
+Interactive verification in Safari on the local Streamlit server at
+`http://127.0.0.1:8517` confirmed the ordinary flight's 12:00 EST (17:00 UTC)
+cutoff, 13:00 EST scheduled departure and seven-minute-old weather, all three
+task explanations, and the missing-weather flight's Set A fallback.
+The initial side-by-side tables clipped the contribution column. The revised
+column ordering and widths exposed signed contributions, readable labels
+and encoded values together on the tested desktop viewport. The forecast
+and explanation distinguish calibrated probability from raw log-odds and
+unclipped minutes. The review was an agent-operated walkthrough, with no
+human-participant study or usability ratings.
+
+Once approved frozen artifacts arrive, repeat the same workflow on permitted
+development records. Verify manifest digests, selected task families,
+preprocessing, calibrated probabilities and thresholds against saved offline
+scores, Set A fallback, all three native SHAP outputs, invalid-input and
+error scenarios, and remeasure deployment-machine latency. Review desktop
+and small-screen layouts. The final 2023 evaluation remains separate.
+The app is an academic historical replay; it cannot determine whether a
+cancellation announcement preceded the forecast cutoff and has no live feed.
 
 ## Use a trusted development snapshot
 
@@ -103,3 +176,6 @@ python -m unittest discover -s tests -v
 
 The base environment runs the storage tests and skips Streamlit-specific tests.
 The replay environment runs both, including prediction parity and delayed label access.
+The 23 December 2026 replay-environment verification passed all 105 repository
+tests (97.6 seconds), including eight replay tests. The live browser check
+used the same trusted synthetic replay configuration.
