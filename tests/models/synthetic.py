@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MONTHS = (("2021-12", 300, 1), ("2022-01", 150, 1000), ("2023-02", 50, 2000))
 
 
-def build_dataset(directory: Path, months=DEFAULT_MONTHS, with_weather: bool = False):
+def build_dataset(directory: Path, months=DEFAULT_MONTHS, with_weather: bool = False,
+                  destinations=("BOS", "SFO", "ORD")):
     """Return (features, labels) directories for random flights, one service day per month.
 
     With with_weather, also build Set B from hourly synthetic observations and return
@@ -42,7 +43,7 @@ def build_dataset(directory: Path, months=DEFAULT_MONTHS, with_weather: bool = F
             cancelled = rng.random() < 0.15
             rows.append(flight(
                 f"{label}-15", str(number), f"{rng.randrange(6, 22):02d}00",
-                ORIGIN=rng.choice(["JFK", "LAX"]), DEST=rng.choice(["BOS", "SFO", "ORD"]),
+                ORIGIN=rng.choice(["JFK", "LAX"]), DEST=rng.choice(destinations),
                 CANCELLED="1" if cancelled else "0",
                 DEP_DELAY=None if cancelled and rng.random() < 0.5
                 else str(rng.choice([-5, 0, 3, 14, 15, 40, 90])),

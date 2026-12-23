@@ -149,6 +149,7 @@ def run_boosted(
                 "weather_sha256": weather_report["weather_sha256"],
                 "report_lag_minutes": weather_report["report_lag_minutes"],
                 "max_age_minutes": weather_report["max_age_minutes"],
+                "stale_after_minutes": weather_report["stale_after_minutes"],
                 "model_input_count": len(extra),
             },
             "seed": seed, "holdout_used": False,
