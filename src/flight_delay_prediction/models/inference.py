@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from ..data.fixture import FEATURE_COLUMNS, SET_A_COLUMNS
+from ..data.full_history import SET_C_VERSION
 from ..data.schedule import normalize_flight_key, scheduled_departure_utc
 from ..data.set_c import CALENDAR_COLUMNS, FEATURE_VERSION, ROLLING_WINDOWS, TRAFFIC_WINDOWS
 from ..data.weather import AIRPORT_COLUMNS, SIDES, WEATHER_COLUMNS
@@ -178,7 +179,7 @@ class InferenceService:
                 raise ValueError("Invalid weather timing policy in manifest.")
         if self.feature_set in ("C", "A+C"):
             context = manifest.get("set_c") or manifest["dataset"].get("set_c")
-            if not isinstance(context, dict) or context.get("version") != FEATURE_VERSION:
+            if not isinstance(context, dict) or context.get("version") not in (FEATURE_VERSION, SET_C_VERSION):
                 raise ValueError("Unsupported Set C feature version.")
             expected.update(CONTEXT_INPUTS)
         if set(self.extra) != expected:

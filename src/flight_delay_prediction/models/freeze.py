@@ -18,12 +18,12 @@ import pandas as pd
 import pyarrow.parquet as pq
 from sklearn.linear_model import LogisticRegression
 
-from ..data.dataset import attach_set_c, attach_weather, load_split
+from ..data.dataset import attach_set_c, attach_set_d, attach_weather, linked_only, load_split
 from ..evaluation.metrics import classification_metrics, regression_metrics
 from .artifacts import artifact_metadata, save_model
 from .baselines import TASKS
 from .boosted import BoostedEncoder, make_model, predict
-from .train_boosted import _feature_set, _inputs
+from .train_boosted import _feature_set, _inputs, delay_task_names
 
 WINDOWS = {
     "selection_2022_jan_jun": ("2022-01-01", "2022-06-30"),
@@ -85,6 +85,7 @@ def choose_threshold(scores, y) -> tuple[float, float] | None:
 def freeze_experiment(
     runs: list[Path], features: Path, labels: Path, output: Path,
     weather: Path | None = None, set_c: Path | None = None, seed: int = 42, allow_dirty: bool = False,
+    set_d: Path | None = None,
 ) -> dict:
     """Freeze the chosen models. The code must be committed unless allow_dirty is set."""
     if output.exists() or output.is_symlink():
@@ -92,7 +93,7 @@ def freeze_experiment(
     if not allow_dirty and _git(["status", "--porcelain"]) != "":
         raise ValueError("The working tree has uncommitted changes. Commit them so the manifest names the exact code.")
     metrics = {run: json.loads((run / "metrics.json").read_text(encoding="utf-8")) for run in runs}
-    expected = _feature_set(weather, set_c)
+    expected = _feature_set(weather, set_c, set_d)
     for run, data in metrics.items():
         if data["feature_set"] != expected:
             raise ValueError(f"{run.name} used feature set {data['feature_set']}, not {expected}.")
@@ -111,6 +112,13 @@ def freeze_experiment(
         train_table, set_c_names = attach_set_c(train_table, set_c, "train")
         validation_table, _ = attach_set_c(validation_table, set_c, "validation")
     extra = extra + set_c_names
+    task_names = tuple(TASKS)
+    if set_d is not None:
+        train_table, d_names = attach_set_d(train_table, set_d, "train")
+        validation_table, _ = attach_set_d(validation_table, set_d, "validation")
+        train_table, validation_table = linked_only(train_table), linked_only(validation_table)
+        extra = extra + d_names
+        task_names = delay_task_names()
     train, validation = train_table.to_pandas(), validation_table.to_pandas()
     del train_table, validation_table
     validation["service_date"] = pd.to_datetime(validation["service_date"])
@@ -120,7 +128,8 @@ def freeze_experiment(
         result = Path(scratch) / "frozen"
         (result / "models").mkdir(parents=True)
         tasks = {}
-        for name, task in TASKS.items():
+        for name in task_names:
+            task = TASKS[name]
             run, family, summary = _choose(runs, metrics, name, task["kind"])
             fit_rows = train[train[task["eligible"]]]
             score_rows = validation[validation[task["eligible"]]].reset_index(drop=True)
@@ -169,7 +178,7 @@ def freeze_experiment(
             "sign_offs": {"author": None, "reviewer": None},
             "code": {"git_commit": _git(["rev-parse", "HEAD"]), "working_tree_clean": _git(["status", "--porcelain"]) == "",
                      "python": platform.python_version(), "packages": _versions()},
-            "dataset": _dataset(features, labels, weather, set_c),
+            "dataset": _dataset(features, labels, weather, set_c, set_d),
             "feature_set": expected,
             **artifact_metadata(output.name, extra),
             "preprocessing": "carrier, origin, and destination as categories with levels fixed on 2019-2021 rows; "
@@ -262,7 +271,7 @@ def _slices(train: pd.DataFrame, extra: list[str]) -> dict:
     }
 
 
-def _dataset(features, labels, weather, set_c) -> dict:
+def _dataset(features, labels, weather, set_c, set_d=None) -> dict:
     info = {"features": features.name, "labels": labels.name,
             "label_manifest_sha256": _sha256(labels / "manifest.json")}
     if weather is not None:
@@ -275,6 +284,13 @@ def _dataset(features, labels, weather, set_c) -> dict:
         info["set_c"] = {"directory": set_c.name, "version": report["version"], "prior_strength": report["prior_strength"],
                          "outcome_lag_minutes": report.get("outcome_lag_minutes", 0),
                          "prior_from_train_2019_2021": report["prior_from_train_2019_2021"]}
+        if "history_sha256" in report:
+            info["set_c"]["history_sha256"] = report["history_sha256"]
+    if set_d is not None:
+        report = json.loads((set_d / "set_d_report.json").read_text(encoding="utf-8"))
+        info["set_d"] = {"directory": set_d.name, "version": report["version"],
+                         "outcome_lag_minutes": report["outcome_lag_minutes"],
+                         "history_sha256": report["history_sha256"]}
     return info
 
 

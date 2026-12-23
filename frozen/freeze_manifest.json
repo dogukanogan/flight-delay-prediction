@@ -86,9 +86,10 @@
       "distance_miles"
     ]
   },
+  "artifact_schema_version": 1,
   "calibration_rule": "sigmoid on Jul-Sep 2022 when each class has at least 50 examples; raw or calibrated by Brier score on Oct-Dec 2022",
   "code": {
-    "git_commit": "9b831bfae1990e07a4630be467882447ff14c9a6",
+    "git_commit": "610a3d80caf08b84f03afaf6f1e4f9982f92ae0f",
     "packages": {
       "catboost": "1.2.10",
       "lightgbm": "4.7.0",
@@ -101,13 +102,14 @@
     "python": "3.14.5",
     "working_tree_clean": true
   },
-  "created_at_utc": "2026-12-21T20:02:00+00:00",
+  "created_at_utc": "2026-12-23T19:59:34+00:00",
   "dataset": {
     "features": "set-a-v1",
     "label_manifest_sha256": "0a5ea44119620280936e9cf58329d26cb44a011f509d6f0c356bb77e593e0ad9",
     "labels": "set-a-v2-labels",
     "set_c": {
-      "directory": "set-c-v1",
+      "directory": "set-c-v2",
+      "history_sha256": "f4d52b73fe373f116b955dde1b57afdad84f816ed8fb54c205d60cf0e5522578",
       "outcome_lag_minutes": 0,
       "prior_from_train_2019_2021": {
         "cancel_rate": 0.028606202888045634,
@@ -115,20 +117,26 @@
         "mean_delay_minutes": 11.664290901072073
       },
       "prior_strength": 10.0,
-      "version": "set-c-v1"
+      "version": "set-c-v2"
     },
     "weather": {
       "directory": "set-b-v1-lag0",
       "max_age_minutes": 360,
       "report_lag_minutes": 0,
+      "stale_after_minutes": 120,
       "weather_sha256": "a5c1c0e6467fbb0f33045508297879a1eaa96010eb33beb819d903ba1e52ce57"
     }
   },
   "feature_set": "C",
   "holdout_used": false,
   "preprocessing": "carrier, origin, and destination as categories with levels fixed on 2019-2021 rows; HHMM as minute of day; added columns numeric with missing values left as NaN",
+  "run_id": "frozen-v2-set-c",
   "seed": 42,
   "selection_rule": "per task, the family with the best Jan-Jun 2022 score across the listed runs",
+  "serialization": {
+    "joblib": "1.6.0",
+    "pandas": "3.1.2"
+  },
   "sign_offs": {
     "author": null,
     "reviewer": null
@@ -177,19 +185,19 @@
   "tasks": {
     "cancellation": {
       "best_params": {
-        "depth": 8,
-        "l2": 7.286653737491043,
-        "learning_rate": 0.034847597967739355,
+        "depth": 6,
+        "l2": 0.847180141881998,
+        "learning_rate": 0.07106591851092234,
         "n_estimators": 400
       },
       "brier_on_threshold_window": {
-        "calibrated": 0.01670449017206179,
-        "raw": 0.016715491671153528
+        "calibrated": 0.01618854458997866,
+        "raw": 0.016159534565774798
       },
       "calibration_note": null,
       "calibrator": {
-        "intercept": 0.2565543426511059,
-        "slope": 1.0570086394069012
+        "intercept": 0.12591204911085227,
+        "slope": 1.0436802260828375
       },
       "counts": {
         "calibration_2022_jul_sep": {
@@ -205,131 +213,215 @@
           "positive": 4203
         }
       },
+      "encoded_columns": [
+        "carrier_dot_id",
+        "origin",
+        "destination",
+        "minute_of_day",
+        "scheduled_elapsed_minutes",
+        "distance_miles",
+        "origin_latitude",
+        "origin_longitude",
+        "origin_elevation_m",
+        "destination_latitude",
+        "destination_longitude",
+        "destination_elevation_m",
+        "origin_wx_temp_c",
+        "origin_wx_dewpoint_c",
+        "origin_wx_relative_humidity_pct",
+        "origin_wx_wind_speed_ms",
+        "origin_wx_wind_gust_ms",
+        "origin_wx_wind_dir_deg",
+        "origin_wx_visibility_m",
+        "origin_wx_ceiling_m",
+        "origin_wx_ceiling_unlimited",
+        "origin_wx_sea_level_pressure_hpa",
+        "origin_wx_precip_1h_mm",
+        "origin_wx_snow_depth_cm",
+        "origin_wx_sky_cover_oktas",
+        "origin_wx_thunderstorm",
+        "origin_wx_snow",
+        "origin_wx_freezing_precip",
+        "origin_wx_fog",
+        "origin_wx_rain",
+        "origin_wx_flight_category_ordinal",
+        "origin_wx_speci_count_1h",
+        "origin_wx_age_minutes",
+        "origin_wx_missing",
+        "origin_wx_stale",
+        "destination_wx_temp_c",
+        "destination_wx_dewpoint_c",
+        "destination_wx_relative_humidity_pct",
+        "destination_wx_wind_speed_ms",
+        "destination_wx_wind_gust_ms",
+        "destination_wx_wind_dir_deg",
+        "destination_wx_visibility_m",
+        "destination_wx_ceiling_m",
+        "destination_wx_ceiling_unlimited",
+        "destination_wx_sea_level_pressure_hpa",
+        "destination_wx_precip_1h_mm",
+        "destination_wx_snow_depth_cm",
+        "destination_wx_sky_cover_oktas",
+        "destination_wx_thunderstorm",
+        "destination_wx_snow",
+        "destination_wx_freezing_precip",
+        "destination_wx_fog",
+        "destination_wx_rain",
+        "destination_wx_flight_category_ordinal",
+        "destination_wx_speci_count_1h",
+        "destination_wx_age_minutes",
+        "destination_wx_missing",
+        "destination_wx_stale",
+        "cal_day_of_week",
+        "cal_month",
+        "cal_is_holiday_actual",
+        "cal_is_holiday_observed",
+        "cal_days_to_next_holiday",
+        "cal_days_since_holiday",
+        "traffic_origin_deps_pm30",
+        "traffic_origin_deps_pm180",
+        "traffic_dest_arrs_pm30",
+        "origin_3h_flights",
+        "origin_3h_cancel_rate",
+        "origin_3h_delay15_rate",
+        "origin_3h_mean_delay_minutes",
+        "origin_24h_flights",
+        "origin_24h_cancel_rate",
+        "origin_24h_delay15_rate",
+        "origin_24h_mean_delay_minutes",
+        "carrier_24h_flights",
+        "carrier_24h_cancel_rate",
+        "carrier_24h_delay15_rate",
+        "route_28d_flights",
+        "route_28d_cancel_rate",
+        "route_28d_delay15_rate"
+      ],
       "family": "catboost",
       "max_difference_from_run": 0.0,
       "metrics": {
         "calibration_2022_jul_sep": {
           "at_0.5": {
-            "average_precision": 0.24005625981422773,
-            "brier": 0.016095546407964643,
+            "average_precision": 0.3067422896732594,
+            "brier": 0.015261041685054237,
             "confusion_matrix": {
-              "fn": 3064,
-              "fp": 89,
-              "tn": 174504,
-              "tp": 278
+              "fn": 2938,
+              "fp": 135,
+              "tn": 174458,
+              "tp": 404
             },
             "eligible_count": 177935,
-            "f1": 0.1499056349420329,
+            "f1": 0.2081937644936872,
             "positive_count": 3342,
             "positive_prevalence": 0.01878213954533959,
-            "precision": 0.7574931880108992,
-            "recall": 0.0831837223219629,
-            "roc_auc": 0.8402428953488864,
+            "precision": 0.7495361781076066,
+            "recall": 0.12088569718731298,
+            "roc_auc": 0.8694292835683235,
             "threshold": 0.5
           },
           "at_threshold": {
-            "average_precision": 0.24005625981422773,
-            "brier": 0.016095546407964643,
+            "average_precision": 0.3067422896732594,
+            "brier": 0.015261041685054237,
             "confusion_matrix": {
-              "fn": 2859,
-              "fp": 374,
-              "tn": 174219,
-              "tp": 483
+              "fn": 2600,
+              "fp": 673,
+              "tn": 173920,
+              "tp": 742
             },
             "eligible_count": 177935,
-            "f1": 0.23005477494641582,
+            "f1": 0.3119613201597646,
             "positive_count": 3342,
             "positive_prevalence": 0.01878213954533959,
-            "precision": 0.5635939323220537,
-            "recall": 0.144524236983842,
-            "roc_auc": 0.8402428953488864,
-            "threshold": 0.3146647511676944
+            "precision": 0.5243816254416961,
+            "recall": 0.2220227408737283,
+            "roc_auc": 0.8694292835683235,
+            "threshold": 0.2612168841690794
           }
         },
         "selection_2022_jan_jun": {
           "at_0.5": {
-            "average_precision": 0.322239162708981,
-            "brier": 0.025871795269208443,
+            "average_precision": 0.3611694257115844,
+            "brier": 0.02496948936936078,
             "confusion_matrix": {
-              "fn": 9234,
-              "fp": 905,
-              "tn": 326461,
-              "tp": 1669
+              "fn": 9077,
+              "fp": 791,
+              "tn": 326575,
+              "tp": 1826
             },
             "eligible_count": 338269,
-            "f1": 0.247681234696149,
+            "f1": 0.2701183431952663,
             "positive_count": 10903,
             "positive_prevalence": 0.032231744558324886,
-            "precision": 0.6484071484071484,
-            "recall": 0.15307713473355958,
-            "roc_auc": 0.8605066575128884,
+            "precision": 0.6977455101260985,
+            "recall": 0.16747684123635698,
+            "roc_auc": 0.8790708593499098,
             "threshold": 0.5
           },
           "at_threshold": {
-            "average_precision": 0.322239162708981,
-            "brier": 0.025871795269208443,
+            "average_precision": 0.3611694257115844,
+            "brier": 0.02496948936936078,
             "confusion_matrix": {
-              "fn": 8217,
-              "fp": 2817,
-              "tn": 324549,
-              "tp": 2686
+              "fn": 7542,
+              "fp": 3789,
+              "tn": 323577,
+              "tp": 3361
             },
             "eligible_count": 338269,
-            "f1": 0.32744118005607703,
+            "f1": 0.37234808619066084,
             "positive_count": 10903,
             "positive_prevalence": 0.032231744558324886,
-            "precision": 0.4880974014174087,
-            "recall": 0.24635421443639366,
-            "roc_auc": 0.8605066575128884,
-            "threshold": 0.3146647511676944
+            "precision": 0.4700699300699301,
+            "recall": 0.30826378061084103,
+            "roc_auc": 0.8790708593499098,
+            "threshold": 0.2612168841690794
           }
         },
         "threshold_2022_oct_dec": {
           "at_0.5": {
-            "average_precision": 0.4561220742928561,
-            "brier": 0.01670449017206179,
+            "average_precision": 0.4886098638005199,
+            "brier": 0.016159534565774798,
             "confusion_matrix": {
-              "fn": 2894,
-              "fp": 884,
-              "tn": 166569,
-              "tp": 1309
+              "fn": 2982,
+              "fp": 702,
+              "tn": 166751,
+              "tp": 1221
             },
             "eligible_count": 171656,
-            "f1": 0.4093183239524703,
+            "f1": 0.39862879529872675,
             "positive_count": 4203,
             "positive_prevalence": 0.024485016544717342,
-            "precision": 0.5968992248062015,
-            "recall": 0.311444206519153,
-            "roc_auc": 0.9307244565749074,
+            "precision": 0.6349453978159126,
+            "recall": 0.29050678087080656,
+            "roc_auc": 0.9421948403748034,
             "threshold": 0.5
           },
           "at_threshold": {
-            "average_precision": 0.4561220742928561,
-            "brier": 0.01670449017206179,
+            "average_precision": 0.4886098638005199,
+            "brier": 0.016159534565774798,
             "confusion_matrix": {
-              "fn": 2020,
-              "fp": 2151,
-              "tn": 165302,
-              "tp": 2183
+              "fn": 1710,
+              "fp": 2725,
+              "tn": 164728,
+              "tp": 2493
             },
             "eligible_count": 171656,
-            "f1": 0.5114208738432705,
+            "f1": 0.5292431801294979,
             "positive_count": 4203,
             "positive_prevalence": 0.024485016544717342,
-            "precision": 0.5036917397323488,
-            "recall": 0.5193909112538663,
-            "roc_auc": 0.9307244565749074,
-            "threshold": 0.3146647511676944
+            "precision": 0.4777692602529705,
+            "recall": 0.5931477516059958,
+            "roc_auc": 0.9421948403748034,
+            "threshold": 0.2612168841690794
           }
         }
       },
       "model_file": "models/cancellation.joblib",
-      "model_sha256": "89465982e23fdeae65f43e861b1dad5d21ed79ab2f6f4bbfe03a4da9b8543da6",
+      "model_sha256": "638e561c6ab3770c5314645108ec53606b07ebfb4a00ae5eb2af1c957d73cd82",
+      "model_version": "638e561c6ab3770c5314645108ec53606b07ebfb4a00ae5eb2af1c957d73cd82",
       "regression_objective": "squared",
-      "run": "boosted-set-c-v1",
-      "scores_used": "calibrated",
-      "selection_score": 0.3144089740407022,
-      "threshold": 0.3146647511676944,
+      "run": "boosted-set-c-v2",
+      "scores_used": "raw",
+      "selection_score": 0.3470236472664064,
+      "threshold": 0.2612168841690794,
       "threshold_note": null,
       "train_rows": 1848655
     },
@@ -341,13 +433,13 @@
         "n_estimators": 400
       },
       "brier_on_threshold_window": {
-        "calibrated": 0.14069342841103138,
-        "raw": 0.14085169527848299
+        "calibrated": 0.13855977375333034,
+        "raw": 0.1385520909010836
       },
       "calibration_note": null,
       "calibrator": {
-        "intercept": 0.04734255909036879,
-        "slope": 0.988469009480191
+        "intercept": -0.015311287226646196,
+        "slope": 0.998226940485368
       },
       "counts": {
         "calibration_2022_jul_sep": {
@@ -363,141 +455,225 @@
           "positive": 34291
         }
       },
+      "encoded_columns": [
+        "carrier_dot_id",
+        "origin",
+        "destination",
+        "minute_of_day",
+        "scheduled_elapsed_minutes",
+        "distance_miles",
+        "origin_latitude",
+        "origin_longitude",
+        "origin_elevation_m",
+        "destination_latitude",
+        "destination_longitude",
+        "destination_elevation_m",
+        "origin_wx_temp_c",
+        "origin_wx_dewpoint_c",
+        "origin_wx_relative_humidity_pct",
+        "origin_wx_wind_speed_ms",
+        "origin_wx_wind_gust_ms",
+        "origin_wx_wind_dir_deg",
+        "origin_wx_visibility_m",
+        "origin_wx_ceiling_m",
+        "origin_wx_ceiling_unlimited",
+        "origin_wx_sea_level_pressure_hpa",
+        "origin_wx_precip_1h_mm",
+        "origin_wx_snow_depth_cm",
+        "origin_wx_sky_cover_oktas",
+        "origin_wx_thunderstorm",
+        "origin_wx_snow",
+        "origin_wx_freezing_precip",
+        "origin_wx_fog",
+        "origin_wx_rain",
+        "origin_wx_flight_category_ordinal",
+        "origin_wx_speci_count_1h",
+        "origin_wx_age_minutes",
+        "origin_wx_missing",
+        "origin_wx_stale",
+        "destination_wx_temp_c",
+        "destination_wx_dewpoint_c",
+        "destination_wx_relative_humidity_pct",
+        "destination_wx_wind_speed_ms",
+        "destination_wx_wind_gust_ms",
+        "destination_wx_wind_dir_deg",
+        "destination_wx_visibility_m",
+        "destination_wx_ceiling_m",
+        "destination_wx_ceiling_unlimited",
+        "destination_wx_sea_level_pressure_hpa",
+        "destination_wx_precip_1h_mm",
+        "destination_wx_snow_depth_cm",
+        "destination_wx_sky_cover_oktas",
+        "destination_wx_thunderstorm",
+        "destination_wx_snow",
+        "destination_wx_freezing_precip",
+        "destination_wx_fog",
+        "destination_wx_rain",
+        "destination_wx_flight_category_ordinal",
+        "destination_wx_speci_count_1h",
+        "destination_wx_age_minutes",
+        "destination_wx_missing",
+        "destination_wx_stale",
+        "cal_day_of_week",
+        "cal_month",
+        "cal_is_holiday_actual",
+        "cal_is_holiday_observed",
+        "cal_days_to_next_holiday",
+        "cal_days_since_holiday",
+        "traffic_origin_deps_pm30",
+        "traffic_origin_deps_pm180",
+        "traffic_dest_arrs_pm30",
+        "origin_3h_flights",
+        "origin_3h_cancel_rate",
+        "origin_3h_delay15_rate",
+        "origin_3h_mean_delay_minutes",
+        "origin_24h_flights",
+        "origin_24h_cancel_rate",
+        "origin_24h_delay15_rate",
+        "origin_24h_mean_delay_minutes",
+        "carrier_24h_flights",
+        "carrier_24h_cancel_rate",
+        "carrier_24h_delay15_rate",
+        "route_28d_flights",
+        "route_28d_cancel_rate",
+        "route_28d_delay15_rate"
+      ],
       "family": "catboost",
       "max_difference_from_run": 0.0,
       "metrics": {
         "calibration_2022_jul_sep": {
           "at_0.5": {
-            "average_precision": 0.46737574149419137,
-            "brier": 0.1439968888464967,
+            "average_precision": 0.4824661009278557,
+            "brier": 0.14209440021970313,
             "confusion_matrix": {
-              "fn": 29955,
-              "fp": 4130,
-              "tn": 133262,
-              "tp": 7246
+              "fn": 29118,
+              "fp": 4537,
+              "tn": 132855,
+              "tp": 8083
             },
             "eligible_count": 174593,
-            "f1": 0.298330485620767,
+            "f1": 0.32448164428654586,
             "positive_count": 37201,
             "positive_prevalence": 0.21307268905397123,
-            "precision": 0.6369549929676512,
-            "recall": 0.19477971022284346,
-            "roc_auc": 0.7341519413951547,
+            "precision": 0.6404912836767036,
+            "recall": 0.21727910540039247,
+            "roc_auc": 0.7421225143141782,
             "threshold": 0.5
           },
           "at_threshold": {
-            "average_precision": 0.46737574149419137,
-            "brier": 0.1439968888464967,
+            "average_precision": 0.4824661009278557,
+            "brier": 0.14209440021970313,
             "confusion_matrix": {
-              "fn": 14438,
-              "fp": 36600,
-              "tn": 100792,
-              "tp": 22763
+              "fn": 14213,
+              "fp": 35739,
+              "tn": 101653,
+              "tp": 22988
             },
             "eligible_count": 174593,
-            "f1": 0.47145934302638665,
+            "f1": 0.4792761237594863,
             "positive_count": 37201,
             "positive_prevalence": 0.21307268905397123,
-            "precision": 0.38345434024560754,
-            "recall": 0.6118921534367355,
-            "roc_auc": 0.7341519413951547,
-            "threshold": 0.22315225695443952
+            "precision": 0.39143835033289626,
+            "recall": 0.6179403779468294,
+            "roc_auc": 0.7421225143141782,
+            "threshold": 0.2249636393654052
           }
         },
         "selection_2022_jan_jun": {
           "at_0.5": {
-            "average_precision": 0.4618752612333127,
-            "brier": 0.1474940348390058,
+            "average_precision": 0.4786575773685211,
+            "brier": 0.14523147770594594,
             "confusion_matrix": {
-              "fn": 58673,
-              "fp": 7203,
-              "tn": 248972,
-              "tp": 12518
+              "fn": 55994,
+              "fp": 8788,
+              "tn": 247387,
+              "tp": 15197
             },
             "eligible_count": 327366,
-            "f1": 0.2753871876099965,
+            "f1": 0.31934521307892744,
             "positive_count": 71191,
             "positive_prevalence": 0.21746607772340437,
-            "precision": 0.6347548298767811,
-            "recall": 0.17583683330758101,
-            "roc_auc": 0.7282719793663274,
+            "precision": 0.6336043360433604,
+            "recall": 0.21346799454987286,
+            "roc_auc": 0.737762819400819,
             "threshold": 0.5
           },
           "at_threshold": {
-            "average_precision": 0.4618752612333127,
-            "brier": 0.1474940348390058,
+            "average_precision": 0.4786575773685211,
+            "brier": 0.14523147770594594,
             "confusion_matrix": {
-              "fn": 27998,
-              "fp": 69564,
-              "tn": 186611,
-              "tp": 43193
+              "fn": 26770,
+              "fp": 70589,
+              "tn": 185586,
+              "tp": 44421
             },
             "eligible_count": 327366,
-            "f1": 0.46962184965316284,
+            "f1": 0.47712955354697345,
             "positive_count": 71191,
             "positive_prevalence": 0.21746607772340437,
-            "precision": 0.3830626923383914,
-            "recall": 0.6067199505555477,
-            "roc_auc": 0.7282719793663274,
-            "threshold": 0.22315225695443952
+            "precision": 0.38623597948004523,
+            "recall": 0.6239693219648551,
+            "roc_auc": 0.737762819400819,
+            "threshold": 0.2249636393654052
           }
         },
         "threshold_2022_oct_dec": {
           "at_0.5": {
-            "average_precision": 0.45364240549801926,
-            "brier": 0.14069342841103138,
+            "average_precision": 0.47067963168421206,
+            "brier": 0.1385520909010836,
             "confusion_matrix": {
-              "fn": 28778,
-              "fp": 3062,
-              "tn": 130100,
-              "tp": 5513
+              "fn": 27680,
+              "fp": 3699,
+              "tn": 129463,
+              "tp": 6611
             },
             "eligible_count": 167453,
-            "f1": 0.2572201744972706,
+            "f1": 0.29645075222528644,
             "positive_count": 34291,
             "positive_prevalence": 0.20477984867395627,
-            "precision": 0.6429154518950437,
-            "recall": 0.160771047796798,
-            "roc_auc": 0.7337431431400663,
+            "precision": 0.6412221144519884,
+            "recall": 0.19279111137033042,
+            "roc_auc": 0.7430777703500233,
             "threshold": 0.5
           },
           "at_threshold": {
-            "average_precision": 0.45364240549801926,
-            "brier": 0.14069342841103138,
+            "average_precision": 0.47067963168421206,
+            "brier": 0.1385520909010836,
             "confusion_matrix": {
-              "fn": 14176,
-              "fp": 32755,
-              "tn": 100407,
-              "tp": 20115
+              "fn": 13884,
+              "fp": 31656,
+              "tn": 101506,
+              "tp": 20407
             },
             "eligible_count": 167453,
-            "f1": 0.4615596425006597,
+            "f1": 0.4726358941102902,
             "positive_count": 34291,
             "positive_prevalence": 0.20477984867395627,
-            "precision": 0.3804615093625875,
-            "recall": 0.5865970662856143,
-            "roc_auc": 0.7337431431400663,
-            "threshold": 0.22315225695443952
+            "precision": 0.39196742408236174,
+            "recall": 0.5951124201685574,
+            "roc_auc": 0.7430777703500233,
+            "threshold": 0.2249636393654052
           }
         }
       },
       "model_file": "models/delay_15.joblib",
-      "model_sha256": "7a7b51d3cfc20bf229298646d14dc0b400535055eb98bbf3994782f572502da9",
+      "model_sha256": "8c9dcf9ab10501c75d78a2a1c7e56a0afcfb07800943a67bfa2799366e2935c4",
+      "model_version": "8c9dcf9ab10501c75d78a2a1c7e56a0afcfb07800943a67bfa2799366e2935c4",
       "regression_objective": "squared",
-      "run": "boosted-set-c-v1",
-      "scores_used": "calibrated",
-      "selection_score": 0.4560224779615259,
-      "threshold": 0.22315225695443952,
+      "run": "boosted-set-c-v2",
+      "scores_used": "raw",
+      "selection_score": 0.47415427378036745,
+      "threshold": 0.2249636393654052,
       "threshold_note": null,
       "train_rows": 1795772
     },
     "delay_minutes": {
       "best_params": {
-        "l2": 3.172931836474546,
-        "learning_rate": 0.04036999950819171,
-        "min_child_samples": 27,
-        "n_estimators": 200,
-        "num_leaves": 62
+        "l2": 2.915443189153755,
+        "learning_rate": 0.04296509486733454,
+        "min_child_samples": 102,
+        "n_estimators": 100,
+        "num_leaves": 81
       },
       "counts": {
         "calibration_2022_jul_sep": {
@@ -510,6 +686,89 @@
           "flights": 167453
         }
       },
+      "encoded_columns": [
+        "carrier_dot_id",
+        "origin",
+        "destination",
+        "minute_of_day",
+        "scheduled_elapsed_minutes",
+        "distance_miles",
+        "origin_latitude",
+        "origin_longitude",
+        "origin_elevation_m",
+        "destination_latitude",
+        "destination_longitude",
+        "destination_elevation_m",
+        "origin_wx_temp_c",
+        "origin_wx_dewpoint_c",
+        "origin_wx_relative_humidity_pct",
+        "origin_wx_wind_speed_ms",
+        "origin_wx_wind_gust_ms",
+        "origin_wx_wind_dir_deg",
+        "origin_wx_visibility_m",
+        "origin_wx_ceiling_m",
+        "origin_wx_ceiling_unlimited",
+        "origin_wx_sea_level_pressure_hpa",
+        "origin_wx_precip_1h_mm",
+        "origin_wx_snow_depth_cm",
+        "origin_wx_sky_cover_oktas",
+        "origin_wx_thunderstorm",
+        "origin_wx_snow",
+        "origin_wx_freezing_precip",
+        "origin_wx_fog",
+        "origin_wx_rain",
+        "origin_wx_flight_category_ordinal",
+        "origin_wx_speci_count_1h",
+        "origin_wx_age_minutes",
+        "origin_wx_missing",
+        "origin_wx_stale",
+        "destination_wx_temp_c",
+        "destination_wx_dewpoint_c",
+        "destination_wx_relative_humidity_pct",
+        "destination_wx_wind_speed_ms",
+        "destination_wx_wind_gust_ms",
+        "destination_wx_wind_dir_deg",
+        "destination_wx_visibility_m",
+        "destination_wx_ceiling_m",
+        "destination_wx_ceiling_unlimited",
+        "destination_wx_sea_level_pressure_hpa",
+        "destination_wx_precip_1h_mm",
+        "destination_wx_snow_depth_cm",
+        "destination_wx_sky_cover_oktas",
+        "destination_wx_thunderstorm",
+        "destination_wx_snow",
+        "destination_wx_freezing_precip",
+        "destination_wx_fog",
+        "destination_wx_rain",
+        "destination_wx_flight_category_ordinal",
+        "destination_wx_speci_count_1h",
+        "destination_wx_age_minutes",
+        "destination_wx_missing",
+        "destination_wx_stale",
+        "cal_day_of_week",
+        "cal_month",
+        "cal_is_holiday_actual",
+        "cal_is_holiday_observed",
+        "cal_days_to_next_holiday",
+        "cal_days_since_holiday",
+        "traffic_origin_deps_pm30",
+        "traffic_origin_deps_pm180",
+        "traffic_dest_arrs_pm30",
+        "origin_3h_flights",
+        "origin_3h_cancel_rate",
+        "origin_3h_delay15_rate",
+        "origin_3h_mean_delay_minutes",
+        "origin_24h_flights",
+        "origin_24h_cancel_rate",
+        "origin_24h_delay15_rate",
+        "origin_24h_mean_delay_minutes",
+        "carrier_24h_flights",
+        "carrier_24h_cancel_rate",
+        "carrier_24h_delay15_rate",
+        "route_28d_flights",
+        "route_28d_cancel_rate",
+        "route_28d_delay15_rate"
+      ],
       "family": "lightgbm",
       "max_difference_from_run": 0.0,
       "metrics": {
@@ -518,29 +777,29 @@
             "by_observed_delay": {
               "15_to_59": {
                 "count": 24621,
-                "mae_minutes": 26.615062313951444,
-                "mean_signed_residual_minutes": -26.081627524581027
+                "mae_minutes": 26.386780788663945,
+                "mean_signed_residual_minutes": -25.654525985378076
               },
               "60_plus": {
                 "count": 12580,
-                "mae_minutes": 130.586165457138,
-                "mean_signed_residual_minutes": -130.586165457138
+                "mae_minutes": 129.538208800591,
+                "mean_signed_residual_minutes": -129.5353117620548
               },
               "no_delay": {
                 "count": 107035,
-                "mae_minutes": 0.7842020619167653,
-                "mean_signed_residual_minutes": 0.7842020619167653
+                "mae_minutes": 0.7589101025296032,
+                "mean_signed_residual_minutes": 0.7589101025296032
               },
               "under_15": {
                 "count": 30357,
-                "mae_minutes": 5.93270141761295,
-                "mean_signed_residual_minutes": -3.606860059231179
+                "mae_minutes": 5.978315607723646,
+                "mean_signed_residual_minutes": -3.515247427285224
               }
             },
             "eligible_count": 174593,
-            "mae_minutes": 14.6746976987298,
-            "r2": -0.041136969925043454,
-            "rmse_minutes": 51.360453949659714
+            "mae_minutes": 14.559422578437008,
+            "r2": -0.03391583218740912,
+            "rmse_minutes": 51.18203062323914
           },
           "train_median": {
             "by_observed_delay": {
@@ -576,29 +835,29 @@
             "by_observed_delay": {
               "15_to_59": {
                 "count": 47298,
-                "mae_minutes": 26.84121659408006,
-                "mean_signed_residual_minutes": -26.391364649321968
+                "mae_minutes": 26.498097563255563,
+                "mean_signed_residual_minutes": -25.744745375892293
               },
               "60_plus": {
                 "count": 23893,
-                "mae_minutes": 132.64293937827387,
-                "mean_signed_residual_minutes": -132.64284754777682
+                "mae_minutes": 131.317319010427,
+                "mean_signed_residual_minutes": -131.3170105599862
               },
               "no_delay": {
                 "count": 197333,
-                "mae_minutes": 0.7938621660752251,
-                "mean_signed_residual_minutes": 0.7938621660752251
+                "mae_minutes": 0.7770169512830151,
+                "mean_signed_residual_minutes": 0.7770169512830151
               },
               "under_15": {
                 "count": 58842,
-                "mae_minutes": 5.891300728614108,
-                "mean_signed_residual_minutes": -3.902640216400347
+                "mae_minutes": 5.958585580641489,
+                "mean_signed_residual_minutes": -3.746448679400522
               }
             },
             "eligible_count": 327366,
-            "mae_minutes": 15.096511957024031,
-            "r2": -0.046428831780110924,
-            "rmse_minutes": 52.20843584188581
+            "mae_minutes": 14.95212667304067,
+            "r2": -0.0378402672272673,
+            "rmse_minutes": 51.99374404705077
           },
           "train_median": {
             "by_observed_delay": {
@@ -634,29 +893,29 @@
             "by_observed_delay": {
               "15_to_59": {
                 "count": 23333,
-                "mae_minutes": 27.13110537222956,
-                "mean_signed_residual_minutes": -26.70544180061207
+                "mae_minutes": 26.874071702500448,
+                "mean_signed_residual_minutes": -26.206836025026504
               },
               "60_plus": {
                 "count": 10958,
-                "mae_minutes": 137.3853711518355,
-                "mean_signed_residual_minutes": -137.3853711518355
+                "mae_minutes": 136.2104494112241,
+                "mean_signed_residual_minutes": -136.2089746566797
               },
               "no_delay": {
                 "count": 102787,
-                "mae_minutes": 0.671344850561601,
-                "mean_signed_residual_minutes": 0.671344850561601
+                "mae_minutes": 0.6516531247284688,
+                "mean_signed_residual_minutes": 0.6516531247284688
               },
               "under_15": {
                 "count": 30375,
-                "mae_minutes": 5.842978171453136,
-                "mean_signed_residual_minutes": -4.124531853888516
+                "mae_minutes": 5.868888682936201,
+                "mean_signed_residual_minutes": -4.009312801351322
               }
             },
             "eligible_count": 167453,
-            "mae_minutes": 14.242832101214134,
-            "r2": -0.03346828922702416,
-            "rmse_minutes": 51.57626216886434
+            "mae_minutes": 14.12274359467008,
+            "r2": -0.02658355448968419,
+            "rmse_minutes": 51.40418033227585
           },
           "train_median": {
             "by_observed_delay": {
@@ -689,10 +948,11 @@
         }
       },
       "model_file": "models/delay_minutes.joblib",
-      "model_sha256": "51fb9d93f8fb0f964266930ceda3e6908ca7a3c714f22ce1cb1fe1b397b565d7",
+      "model_sha256": "54efb7affefe2ca9d4a7b409d92028dc0399d5072285092c24e1842ae9ea4037",
+      "model_version": "54efb7affefe2ca9d4a7b409d92028dc0399d5072285092c24e1842ae9ea4037",
       "regression_objective": "absolute",
-      "run": "boosted-set-c-v1-abs",
-      "selection_score": 15.059513601980651,
+      "run": "boosted-set-c-v2-abs",
+      "selection_score": 14.934576862590356,
       "train_median_minutes": 0.0,
       "train_rows": 1795772
     }

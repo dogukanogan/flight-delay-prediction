@@ -153,7 +153,7 @@ def load_model(manifest_path: Path, task: str, *, trusted_manifest_sha256: str,
         columns = [*SET_A_COLUMNS, *extra]
         if (schema["schedule"] != list(SET_A_COLUMNS) or not isinstance(extra, list)
                 or len(columns) != len(set(columns)) or not all(isinstance(c, str) for c in columns)
-                or feature_set not in ("A", "B", "C", "A+C") or (feature_set == "A") != (not extra)):
+                or feature_set not in ("A", "B", "C", "A+C", "D") or (feature_set == "A") != (not extra)):
             raise ValueError("Incompatible feature schema.")
         if not (isinstance(run_id, str) and run_id and entry["best_params"]
                 and manifest["dataset"]["label_manifest_sha256"]

@@ -66,6 +66,26 @@ def main() -> int:
     boosted.add_argument("--seed", type=int, default=42)
     boosted.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
+    boosted.add_argument("--set-d-features", type=Path, help="Set D directory: previous leg, delay tasks only.")
+
+    bts = commands.add_parser("ingest-bts", help="Stage monthly BTS archives as typed Parquet.")
+    bts.add_argument("--archives", type=Path, required=True, help="Directory of BTS monthly ZIP files.")
+    bts.add_argument("--airports", type=Path, required=True, help="Airport reference Parquet.")
+    bts.add_argument("--output", type=Path, required=True, help="New output directory.")
+    bts.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
+    full = commands.add_parser("build-history-features", help="Build Set C v2 and Set D from the BTS history.")
+    full.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
+    full.add_argument("--labels", type=Path, required=True, help="Label directory from build-labels.")
+    full.add_argument("--history", type=Path, required=True, help="Directory from ingest-bts.")
+    full.add_argument("--set-c-output", type=Path, required=True, help="New output directory.")
+    full.add_argument("--set-d-output", type=Path, required=True, help="New output directory.")
+    full.add_argument("--include-holdout", action="store_true", help="Also build 2023, which reads its outcomes.")
+    full.add_argument("--prior-strength", type=float, default=10.0)
+    full.add_argument("--outcome-lag-minutes", type=int, default=0)
+    full.add_argument("--seed", type=int, default=42)
+    full.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
     set_c = commands.add_parser(
         "build-set-c", help="Build calendar, scheduled traffic, and rolling statistic columns.")
     set_c.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
@@ -89,6 +109,7 @@ def main() -> int:
     freeze.add_argument("--labels", type=Path, required=True, help="Label directory from build-labels.")
     freeze.add_argument("--weather-features", type=Path, help="Set B directory, if the runs used it.")
     freeze.add_argument("--set-c-features", type=Path, help="Set C directory, if the runs used it.")
+    freeze.add_argument("--set-d-features", type=Path, help="Set D directory, if the runs used it.")
     freeze.add_argument("--output", type=Path, required=True, help="New output directory.")
     freeze.add_argument("--seed", type=int, default=42)
     freeze.add_argument("--allow-dirty", action="store_true",
@@ -97,14 +118,15 @@ def main() -> int:
 
     score = commands.add_parser(
         "score-holdout", help="Score the frozen A, B, and C models once on 2023, or rehearse on 2022.")
-    score.add_argument("--models", type=Path, nargs=3, required=True,
+    score.add_argument("--models", type=Path, nargs="+", required=True,
                        help="The three freeze-experiment output directories.")
-    score.add_argument("--signed", type=Path, nargs=3, required=True,
+    score.add_argument("--signed", type=Path, nargs="+", required=True,
                        help="The three reviewed freeze manifests, as committed under frozen/.")
     score.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
     score.add_argument("--labels", type=Path, required=True, help="Label directory from build-labels.")
     score.add_argument("--weather-features", type=Path, required=True, help="Set B directory.")
     score.add_argument("--set-c-features", type=Path, required=True, help="Set C directory.")
+    score.add_argument("--set-d-features", type=Path, help="Set D directory, if Set D models are given.")
     score.add_argument("--output", type=Path, required=True, help="New output directory.")
     score.add_argument("--rehearsal", action="store_true",
                        help="Run on 2022 to check the pipeline. Reads no 2023 row and needs no sign-off.")
@@ -180,6 +202,7 @@ def main() -> int:
                 args.seed, args.baselines, families=tuple(args.families), weather=args.weather_features, set_c=args.set_c_features,
                 regression_objective=args.regression_objective,
                 only_tasks=tuple(args.tasks) if args.tasks else None, save_models=args.save_models,
+                set_d=args.set_d_features,
             )
             for task, summary in manifest["tasks"].items():
                 print(f"{task}: {summary['train_eligible_count']:,} training rows, "
@@ -190,7 +213,8 @@ def main() -> int:
             from .models.freeze import MANIFEST_NAME, freeze_experiment
 
             manifest = freeze_experiment(args.runs, args.features, args.labels, args.output,
-                                         args.weather_features, args.set_c_features, args.seed, args.allow_dirty)
+                                         args.weather_features, args.set_c_features, args.seed, args.allow_dirty,
+                                         args.set_d_features)
             for task, entry in manifest["tasks"].items():
                 extra = f", threshold {entry['threshold']:.4f}, scores {entry['scores_used']}" if "threshold" in entry else ""
                 print(f"{task}: {entry['family']} from {entry['run']}{extra}")
@@ -201,9 +225,25 @@ def main() -> int:
 
             result = score_holdout(
                 args.models, args.signed, args.features, args.labels, args.weather_features,
-                args.set_c_features, args.output, args.rehearsal, args.bootstrap, args.seed)
+                args.set_c_features, args.output, args.rehearsal, args.bootstrap, args.seed, args.set_d_features)
             print(f"{result['run']}: scored {', '.join(result['tasks'])}")
             print(f"Results: {args.output / 'results.json'}")
+            return 0
+        if args.command == "ingest-bts":
+            from .data.bts import ingest_bts
+
+            report = ingest_bts(args.archives, args.airports, args.output, study)
+            print(f"{report['rows']:,} flights across {len(report['months'])} months.")
+            return 0
+        if args.command == "build-history-features":
+            from .data.full_history import build_history_features
+
+            report = build_history_features(
+                args.features, args.labels, args.history, args.set_c_output, args.set_d_output,
+                args.include_holdout, args.prior_strength, seed=args.seed,
+                outcome_lag_minutes=args.outcome_lag_minutes, holdout_start=study.splits["test"].start)
+            print(f"{report['set_c']['rows']:,} flights; {report['set_d']['linked_share']:.1%} have a linked "
+                  f"previous leg; {report['set_c']['point_in_time_rows_checked']:,} rows recounted.")
             return 0
         if args.command == "build-set-c":
             from .data.set_c import build_set_c

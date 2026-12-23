@@ -50,3 +50,13 @@ For information only; none of these is a pass mark. On July–December 2022, Lig
 - Sign-offs in the freeze manifest, from both teammates.
 - Set A and Set B ablation models, with the hyperparameters of their own 2022 runs, are added to the manifest so claim 2 uses frozen settings too.
 - Set C is built with `--include-holdout`, which reads 2023 outcomes for the rolling statistics. That is allowed only at this step.
+
+## Amendment of 23 December 2026, before any 2023 scoring
+
+The history behind the rolling statistics changes from the Kaggle sample to every flight in the BTS Reporting Carrier On-Time files, and a previous-leg set is added. No 2023 score had been computed or seen when this was written. See [`FULL_HISTORY.md`](FULL_HISTORY.md).
+
+- "Set C" in claims 1 to 4 means Set C v2: the same columns, computed from the full history. The old Set C manifest is not signed or scored.
+- Sets A and B are unchanged.
+- Set D is Set C plus the same aircraft's previous flight, for the two delay tasks only. It applies where that flight is linked; every other flight keeps its Set C score. The scored system is reported as "D".
+- Claim 5: D has higher AP than C for a delay of 15 minutes or more, and lower MAE for delay minutes, with the difference interval excluding zero. We also report C and D on the linked flights alone, with their share.
+- Limit added: BTS records the aircraft that flew, not the one assigned 60 minutes before departure, so D is somewhat optimistic. Cancellation gets no previous-leg inputs, because a missing tail number would reveal the outcome.

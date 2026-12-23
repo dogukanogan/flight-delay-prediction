@@ -16,7 +16,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 from sklearn.metrics import average_precision_score, brier_score_loss
 
-from ..data.dataset import attach_set_c, attach_weather, load_split
+from ..data.dataset import attach_set_c, attach_set_d, attach_weather, load_split
 from ..models.artifacts import load_model
 from ..models.baselines import (
     TASKS, clipped_predictions, fit_linear, fit_logistic, model_inputs, positive_scores,
@@ -58,7 +58,8 @@ def check_signed(artifact: Path, signed: Path, rehearsal: bool) -> dict:
     return reviewed
 
 
-def check_inputs(manifest: dict, labels: Path, weather: Path, set_c: Path, rehearsal: bool) -> None:
+def check_inputs(manifest: dict, labels: Path, weather: Path, set_c: Path, rehearsal: bool,
+                 set_d: Path | None = None) -> None:
     """The data used for scoring must be built the same way as for the freeze."""
     frozen = manifest["dataset"]
     if hashlib.sha256((labels / "manifest.json").read_bytes()).hexdigest() != frozen["label_manifest_sha256"]:
@@ -74,13 +75,25 @@ def check_inputs(manifest: dict, labels: Path, weather: Path, set_c: Path, rehea
             # Set C builds made before the lag option existed have no lag recorded, which means 0.
             if report.get(key, 0 if key == "outcome_lag_minutes" else None) != frozen["set_c"][key]:
                 raise ValueError(f"The Set C build differs from the freeze: {key}.")
+        if report.get("history_sha256") != frozen["set_c"].get("history_sha256"):
+            raise ValueError("The Set C build differs from the freeze: history_sha256.")
         if not rehearsal and not report["holdout_included"]:
             raise ValueError("Build Set C with --include-holdout for the final scoring.")
+    if "set_d" in frozen:
+        if set_d is None:
+            raise ValueError("The frozen Set D models need the Set D directory.")
+        report = json.loads((set_d / "set_d_report.json").read_text(encoding="utf-8"))
+        for key in ("version", "outcome_lag_minutes", "history_sha256"):
+            if report[key] != frozen["set_d"][key]:
+                raise ValueError(f"The Set D build differs from the freeze: {key}.")
+        if not rehearsal and not report["holdout_included"]:
+            raise ValueError("Build Set D with --include-holdout for the final scoring.")
 
 
 def score_holdout(
     models: list[Path], signed: list[Path], features: Path, labels: Path, weather: Path,
     set_c: Path, output: Path, rehearsal: bool = False, bootstrap: int = 100, seed: int = 42,
+    set_d: Path | None = None,
 ) -> dict:
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Output already exists: {output}. The holdout is scored once.")
@@ -96,9 +109,9 @@ def score_holdout(
         if len(matches) != 1:
             raise ValueError(f"Expected one reviewed manifest for feature set {feature_set}.")
         manifest = check_signed(artifact, matches[0], rehearsal)
-        check_inputs(manifest, labels, weather, set_c, rehearsal)
+        check_inputs(manifest, labels, weather, set_c, rehearsal, set_d)
         frozen[feature_set] = (artifact, manifest)
-    if set(frozen) != set(FEATURE_SETS):
+    if set(frozen) - {"D"} != set(FEATURE_SETS):
         raise ValueError(f"Need frozen models for feature sets {', '.join(FEATURE_SETS)}.")
 
     train = load_split(features, labels, "train").to_pandas()
@@ -106,6 +119,8 @@ def score_holdout(
     tables = {"A": base}
     tables["B"] = attach_weather(base, weather, split)[0]
     tables["C"] = attach_set_c(tables["B"], set_c, split)[0]
+    if "D" in frozen:
+        tables["D"] = attach_set_d(tables["C"], set_d, split)[0]
     rows = {key: table.to_pandas().set_index("flight_id") for key, table in tables.items()}
     order = rows["C"].index
     rows = {key: frame.loc[order] for key, frame in rows.items()}
@@ -139,6 +154,18 @@ def score_holdout(
                     uncalibrated = _raw_scores(model, inputs)
                     raw = {"raw": uncalibrated, "used_calibrated": used_calibrated, "calibrator": calibrator}
 
+            # "D" is the routed system: Set D where the previous leg is linked, Set C elsewhere.
+            linked = None
+            if "D" in frozen and name in frozen["D"][1]["tasks"]:
+                artifact = frozen["D"][0]
+                model = load_model(artifact, name, trusted_manifest_sha256=_sha256(artifact))
+                inputs = rows["D"].loc[eligible]
+                linked = (inputs["prior_link"] == 1).to_numpy()
+                routed = np.array(predictions["C"], dtype=float)
+                if linked.any():
+                    routed[linked] = model.predict(inputs.loc[linked])
+                predictions["D"] = routed
+
             fit_inputs, score_inputs = model_inputs(fit_rows), model_inputs(full.loc[eligible])
             if classification:
                 logistic, _ = fit_logistic(fit_inputs, y_fit)
@@ -154,10 +181,11 @@ def score_holdout(
                 entry["positive"] = int(y.sum())
             for method, values in predictions.items():
                 if classification:
-                    threshold = (frozen[method][1]["tasks"][name]["threshold"]
-                                 if method in FEATURE_SETS else 0.5)
+                    threshold = frozen[method][1]["tasks"][name]["threshold"] if method in frozen else 0.5
+                    if method == "D":
+                        threshold = np.where(linked, threshold, frozen["C"][1]["tasks"][name]["threshold"])
                     metrics = {
-                        "at_threshold": classification_metrics(y, values, threshold),
+                        "at_threshold": _at_threshold(y, values, threshold),
                         "at_0.5": classification_metrics(y, values, 0.5),
                         "calibration_error": calibration_error(y, values),
                     }
@@ -166,6 +194,12 @@ def score_holdout(
                 entry["methods"][method] = metrics
             entry["differences"] = _differences(
                 task["kind"], y, predictions, days[eligible], bootstrap, seed)
+            if linked is not None:
+                score = classification_metrics if classification else regression_metrics
+                entry["linked"] = {
+                    "flights": int(linked.sum()), "share": float(linked.mean()),
+                    **{method: score(y[linked], predictions[method][linked]) for method in ("C", "D")},
+                }
             if classification:
                 entry["brier_frozen_choice"] = _brier_choice(y, raw)
             results["tasks"][name] = entry
@@ -196,6 +230,17 @@ def score_holdout(
     return results
 
 
+def _at_threshold(y, values, threshold) -> dict:
+    """classification_metrics, also for one threshold per row (the routed system)."""
+    if np.ndim(threshold) == 0:
+        return classification_metrics(y, values, threshold)
+    out = classification_metrics(y, values)
+    decided = classification_metrics(y, (values >= threshold).astype(float), 0.5)
+    out.update({key: decided[key] for key in ("precision", "recall", "f1", "confusion_matrix")})
+    out["threshold"] = "per row: the Set D threshold where linked, the Set C threshold elsewhere"
+    return out
+
+
 def _raw_scores(model, inputs) -> np.ndarray:
     from ..models.boosted import predict
 
@@ -221,6 +266,8 @@ def _differences(kind, y, predictions, days, bootstrap, seed) -> dict:
     else:
         metric = lambda truth, values: np.abs(values - truth).mean()
         pairs = [("C", "B"), ("B", "A"), ("C", "linear"), ("C", "median")]
+    if "D" in predictions:
+        pairs.append(("D", "C"))
     groups = pd.Series(np.arange(len(y))).groupby(days.to_numpy()).apply(np.asarray).tolist()
     rng = np.random.default_rng(seed)
     names = sorted({name for pair in pairs for name in pair})
@@ -256,6 +303,8 @@ def _claims(tasks: dict) -> dict:
         diffs = entry["differences"]
         baselines = ("logistic", "prevalence") if higher else ("median",)
         claims["1_beats_baselines"][name] = combine([better(diffs[f"C_minus_{b}"], higher) for b in baselines])
+        if "D_minus_C" in diffs:
+            claims.setdefault("5_previous_leg_helps", {})[name] = better(diffs["D_minus_C"], higher)
         claims["2_information_helps"][name] = combine(
             [better(diffs["C_minus_B"], higher), better(diffs["B_minus_A"], higher)])
         if higher:
@@ -288,7 +337,7 @@ def _slices(task, kind, frame, days, y, predictions, threshold, definition) -> l
             mask = labels == label
             positives = int(y[mask].sum()) if kind == "classification" else None
             count = int(mask.sum())
-            for method in FEATURE_SETS:
+            for method in (key for key in (*FEATURE_SETS, "D") if key in predictions):
                 values = predictions[method][mask]
                 row = {"task": task, "slice": grouping, "group": label, "feature_set": method,
                        "flights": count, "positive": positives,

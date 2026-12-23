@@ -18,7 +18,7 @@ import pyarrow.parquet as pq
 import sklearn
 import xgboost
 
-from ..data.dataset import attach_set_c, attach_weather, load_split
+from ..data.dataset import attach_set_c, attach_set_d, attach_weather, linked_only, load_split
 from ..evaluation.metrics import classification_metrics, regression_metrics
 from .artifacts import artifact_metadata, save_model
 from .baselines import TASKS, model_inputs
@@ -37,11 +37,18 @@ def run_boosted(
     seed: int = 42, baselines: Path | None = None, families: tuple[str, ...] = FAMILIES,
     weather: Path | None = None, set_c: Path | None = None,
     regression_objective: str = "squared", only_tasks: tuple[str, ...] | None = None,
-    save_models: bool = False,
+    save_models: bool = False, set_d: Path | None = None,
 ) -> dict:
     """Tune each family with the same Optuna budget, refit on all training rows, score 2022."""
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Output already exists: {output}. Choose a new output directory.")
+    delay_tasks = delay_task_names()
+    if set_d is not None:
+        if weather is None or set_c is None:
+            raise ValueError("Set D adds to Set C: pass the weather and Set C directories too.")
+        only_tasks = only_tasks or delay_tasks
+        if set(only_tasks) - set(delay_tasks):
+            raise ValueError("Set D is for the delay tasks only: a missing tail number would reveal cancellations.")
     manifest_path = labels / "manifest.json"
     if not manifest_path.is_file():
         raise ValueError(f"{labels} has no manifest.json. Build it with build-labels.")
@@ -51,8 +58,10 @@ def run_boosted(
     validation_table = load_split(features, labels, "validation")
     extra: list[str] = []
     weather_report = None
+    weather_names: list[str] = []
     if weather is not None:
         train_table, extra = attach_weather(train_table, weather, "train")
+        weather_names = list(extra)
         validation_table, _ = attach_weather(validation_table, weather, "validation")
         weather_report = json.loads((weather / "weather_report.json").read_text(encoding="utf-8"))
     set_c_report = None
@@ -63,6 +72,15 @@ def run_boosted(
         set_c_report = json.loads((set_c / "set_c_report.json").read_text(encoding="utf-8"))
         if set_c_report["holdout_included"]:
             raise ValueError("This Set C build includes holdout outcomes; build it without --include-holdout.")
+    set_d_report = None
+    if set_d is not None:
+        train_table, d_names = attach_set_d(train_table, set_d, "train")
+        validation_table, _ = attach_set_d(validation_table, set_d, "validation")
+        train_table, validation_table = linked_only(train_table), linked_only(validation_table)
+        extra = extra + d_names
+        set_d_report = json.loads((set_d / "set_d_report.json").read_text(encoding="utf-8"))
+        if set_d_report["holdout_included"]:
+            raise ValueError("This Set D build includes holdout outcomes; build it without --include-holdout.")
     train, validation = train_table.to_pandas(), validation_table.to_pandas()
     del train_table, validation_table
     validation["service_date"] = pd.to_datetime(validation["service_date"])
@@ -116,7 +134,7 @@ def run_boosted(
                       file=sys.stderr, flush=True)
                 if save_models:
                     summary["families"][family].update(save_model(
-                        result, name, family, encoder, model, _feature_set(weather, set_c)))
+                        result, name, family, encoder, model, _feature_set(weather, set_c, set_d)))
                 del frames, model
             if baselines is not None:
                 summary["baselines"] = _baseline_metrics(baselines, name, task["kind"], score_rows, selection)
@@ -138,7 +156,11 @@ def run_boosted(
             },
             "dataset": {"features": features.name, "labels": labels.name,
                         "label_manifest_sha256": _sha256(manifest_path)},
-            "feature_set": _feature_set(weather, set_c),
+            "feature_set": _feature_set(weather, set_c, set_d),
+            "set_d": None if set_d_report is None else {
+                "directory": set_d.name, "version": set_d_report["version"],
+                "linked_flights_only": True, "model_input_count": len(d_names),
+            },
             "regression_objective": regression_objective,
             "set_c": None if set_c_report is None else {
                 "directory": set_c.name, "version": set_c_report["version"],
@@ -150,7 +172,7 @@ def run_boosted(
                 "report_lag_minutes": weather_report["report_lag_minutes"],
                 "max_age_minutes": weather_report["max_age_minutes"],
                 "stale_after_minutes": weather_report["stale_after_minutes"],
-                "model_input_count": len(extra),
+                "model_input_count": len(weather_names),
             },
             "seed": seed, "holdout_used": False,
             "tuning": {
@@ -173,8 +195,14 @@ def run_boosted(
     return manifest
 
 
-def _feature_set(weather, set_c) -> str:
-    """A, B (A plus weather), A+C (A plus Set C), or C (A plus weather plus Set C)."""
+def delay_task_names() -> tuple[str, ...]:
+    return tuple(name for name, task in TASKS.items() if task["eligible"] == "delay_eligible")
+
+
+def _feature_set(weather, set_c, set_d=None) -> str:
+    """A, B (A plus weather), A+C (A plus Set C), C (all of those), or D (C plus the previous leg)."""
+    if set_d is not None:
+        return "D"
     if set_c is None:
         return "B" if weather is not None else "A"
     return "C" if weather is not None else "A+C"

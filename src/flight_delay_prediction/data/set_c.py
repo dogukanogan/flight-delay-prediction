@@ -206,9 +206,9 @@ def verify_point_in_time(frame: pd.DataFrame, columns: dict, rows: int, seed: in
     known = known_minutes(frame, lag_minutes)
     cutoff = _minutes(frame["cutoff_utc"])
     entity_values = {
-        "origin": frame["origin"].to_numpy(),
-        "carrier": frame["carrier_dot_id"].to_numpy(),
-        "route": (frame["origin"].astype(str) + ">" + frame["destination"].astype(str)).to_numpy(),
+        "origin": pd.factorize(frame["origin"])[0],
+        "carrier": pd.factorize(frame["carrier_dot_id"])[0],
+        "route": pd.factorize(frame["origin"].astype(str) + ">" + frame["destination"].astype(str))[0],
     }
     eligible = frame["cancellation_eligible"].to_numpy(dtype=bool)
     mismatches = 0

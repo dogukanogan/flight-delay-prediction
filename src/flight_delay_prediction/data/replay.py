@@ -46,6 +46,7 @@ class ReplayStore:
     weather: Path | None = None
     set_c: Path | None = None
     labels: Path | None = None
+    set_d: Path | None = None
 
     def _partition(self, day):
         split = self.study.split_for(day)
@@ -89,6 +90,9 @@ class ReplayStore:
         if feature_set in ("C", "A+C"):
             context = self._one(flight_id, self.set_c, "set_c.parquet", optional=True)
         return schedule, weather, context
+
+    def prior_leg(self, flight_id: str):
+        return self._one(flight_id, self.set_d, "set_d.parquet", optional=True)
 
     def outcome(self, flight_id: str):
         return self._one(flight_id, self.labels, "labels.parquet", optional=True,
