@@ -92,7 +92,7 @@ your control, outside browser input. The generated replay.json is a working exam
   path and applies Arrow predicates. There is no test-split switch.
 - Search results and input rows are cached for up to five minutes. Restart
   after replacing any files. The app needs a new trusted digest after
-  manifest changes. Local SHAP output awaits the explanation producer.
+  manifest changes. Local TreeSHAP output is available on demand in the explanation expander.
 
 ## Tests
 

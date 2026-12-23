@@ -31,6 +31,27 @@ class ReportingTests(unittest.TestCase):
         run_boosted(cls.features, cls.labels, cls.raw_dir, families=("lightgbm",), trials=1, tune_rows=250)
         freeze_experiment([cls.raw_dir], cls.features, cls.labels, cls.freeze, allow_dirty=True)
 
+    def test_shap_report_from_trusted_archive(self):
+        from flight_delay_prediction.reporting.archives import digest
+        from flight_delay_prediction.reporting.shap_report import main as shap_main
+
+        manifest = self.freeze / "freeze_manifest.json"
+        output = self.root / "shap-report"
+        shap_main(["--manifest", str(manifest), "--sha256", digest(manifest),
+                   "--features", str(self.features), "--sample-size", "8",
+                   "--synthetic", "--output", str(output)])
+        report = json.loads((output / "shap_metadata.json").read_text())
+        self.assertTrue(report["synthetic"])
+        self.assertEqual(report["split"], "validation")
+        self.assertEqual(report["global"]["cancellation"]["sample_size"], 8)
+        self.assertIn("log-odds", report["global"]["cancellation"]["scale"])
+        self.assertTrue((output / "shap.pdf").is_file())
+        for name, info in report["figures"].items():
+            self.assertEqual(digest(output / name), info["sha256"])
+        with self.assertRaises(SystemExit):
+            shap_main(["--manifest", str(manifest), "--sha256", "0" * 64,
+                       "--features", str(self.features), "--output", str(self.root / "bad")])
+
     def test_window_and_raw_policy(self):
         run = Archive(self.raw_dir / "metrics.json")
         frame = run.read("cancellation")

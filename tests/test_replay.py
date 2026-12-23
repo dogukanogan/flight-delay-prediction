@@ -103,6 +103,10 @@ class DashboardTests(unittest.TestCase):
                     f"{expected.delay_minutes_if_operated:.1f} min",
                 ])
                 self.assertEqual(bool(app.warning), i == 3)
+        app.checkbox[0].set_value(True).run()
+        self.assertFalse(app.exception or app.error)
+        self.assertTrue(any("Set A" in c.value and "log-odds" in c.value for c in app.caption))
+        app.checkbox[0].set_value(False).run()
         app.selectbox[0].select_index(2).run()
         app.toggle[0].set_value(True).run()
         self.assertEqual(app.info[-1].value, "Canceled")

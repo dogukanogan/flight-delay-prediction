@@ -13,6 +13,7 @@ from flight_delay_prediction.__main__ import DEFAULT_CONFIG
 from flight_delay_prediction.data.replay import RESULT_LIMIT, ReplayStore, flight_date, outcome_text
 from flight_delay_prediction.data.study import load_study_config
 from flight_delay_prediction.models.inference import InferenceService
+from flight_delay_prediction.models.explain import explain_flight
 
 st.set_page_config(page_title="Flight replay · CENG 480", page_icon="✈️", layout="wide")
 ERRORS = (OSError, ValueError, LookupError, TypeError, ImportError, EOFError)
@@ -153,8 +154,29 @@ def details(row, weather, result, elapsed):
         with st.expander("Model details"):
             st.code(result.model_version, language=None)
             st.json(result.families)
+
+
+def local_explanation(service, schedule, weather, context):
     with st.expander("Local explanation"):
-        st.caption("Local SHAP contributions are not available for this run.")
+        if not st.checkbox("Calculate native TreeSHAP"):
+            return
+        tasks = {"Cancellation risk": "cancellation", "Delay ≥15 min if operated": "delay_15",
+                 "Delay if operated (minutes)": "delay_minutes"}
+        task = tasks[st.selectbox("Explain a prediction", list(tasks))]
+        try:
+            explanation = explain_flight(service, task, schedule, weather=weather, context=context)
+        except (*ERRORS, RuntimeError) as exc:
+            st.info(f"Explanation unavailable. {exc}")
+            return
+        st.caption(f"Set {explanation.feature_set} · {explanation.family} · {explanation.scale}")
+        st.write(f"Base {explanation.expected[0]:.3g} → model output {explanation.raw_output[0]:.3g}")
+        rows = sorted(zip(explanation.features.columns, explanation.features.iloc[0],
+                          explanation.contributions[0]), key=lambda row: abs(row[2]), reverse=True)
+        st.dataframe([{"Feature": name, "Encoded value": str(value), "SHAP": float(contribution)}
+                      for name, value, contribution in rows[:12]], hide_index=True)
+        st.caption("Top 12 contributions by magnitude. Classifier log-odds precede calibration. "
+                   "Regression minutes precede clipping. SHAP describes model behavior and cannot establish causation.")
+
 
 
 def main():
@@ -189,6 +211,7 @@ def main():
     ticket(schedule)
     predictions(result)
     details(schedule, weather, result, elapsed)
+    local_explanation(service, schedule, weather, context)
     if store.labels and st.toggle("Reveal recorded outcome", key=f"outcome-{key}"):
         st.info(outcome_text(store.outcome(key)))
 

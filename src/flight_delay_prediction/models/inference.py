@@ -187,9 +187,9 @@ class InferenceService:
             raise ValueError("Fallback requires Set A models from the same label manifest.")
         self.fallback = fallback
 
-    def predict(self, row: Mapping, *, weather: Mapping | None = None,
-                context: Mapping | None = None) -> Prediction:
-        """Score one feature-only row. Never join labels or reconstruct historical outcomes."""
+    def prepare(self, row: Mapping, *, weather: Mapping | None = None,
+                context: Mapping | None = None):
+        """Validate cutoff-safe inputs and return the selected service, frame and weather flags."""
         if not isinstance(row, Mapping):
             raise ValueError("Expected a single flight feature mapping.")
         row = dict(row)
@@ -225,6 +225,12 @@ class InferenceService:
                                      "_wx_freezing_precip", "_wx_fog", "_wx_rain", "_wx_missing", "_wx_stale"))
             inputs[name] = _number(row[name], name, nullable=True, flag=is_flag)
         frame = pd.DataFrame([inputs], columns=[*SET_A_COLUMNS, *selected.extra])
+        return selected, frame, missing, stale
+
+    def predict(self, row: Mapping, *, weather: Mapping | None = None,
+                context: Mapping | None = None) -> Prediction:
+        """Score one feature-only row. Never join labels or reconstruct historical outcomes."""
+        selected, frame, missing, stale = self.prepare(row, weather=weather, context=context)
         scores = {}
         for task, model in selected.models.items():
             value = float(model.predict(frame)[0])

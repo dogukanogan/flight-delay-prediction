@@ -61,3 +61,5 @@ Read the [project overview](docs/PROJECT_OVERVIEW.md) for the current status, re
 ## Validation figures
 
 [Generate diagnostic plots and learning curves](docs/DIAGNOSTICS.md) from archived July–December 2022 predictions or reproduce a labeled synthetic demonstration.
+
+[Native TreeSHAP global and local explanations](docs/EXPLAINABILITY.md) are available for saved model bundles.
