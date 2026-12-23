@@ -1,0 +1,25 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,booktabs,graphicx,url}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\pending}[1]{\textbf{[Pending: #1]}}
+\title{Multi-Source Flight Delay and Cancellation Prediction Using Machine Learning}
+\author{\IEEEauthorblockN{Do\u{g}ukan Ogan and O\u{g}uz Arda Orhan}
+\IEEEauthorblockA{CENG 480, \c{C}ankaya University}}
+\begin{document}
+\maketitle
+\begin{abstract}
+We investigate flight disruption prediction at a fixed lead time of 60 minutes using scheduled U.S. domestic flight records, airport weather observations, and recent operations. The tasks are cancellation, departure delay of at least 15 minutes conditional on operation, and nonnegative departure delay minutes conditional on operation. A three-million-flight sample spanning January 2019--August 2023 supports chronological model fitting in 2019--2021 and validation in 2022. On matched July--December 2022 validation flights, LightGBM cancellation average precision increased from 0.0328 (schedule) to 0.1268 (weather) and 0.3695 (weather and sample-based operations). Corresponding conditional delay-classification scores were 0.3481, 0.3963, and 0.4586. Squared-error regressors underperformed a constant median on mean absolute error, motivating absolute-error fitting. Candidate manifests document calibration, thresholds and selected models pending review. A historical replay dashboard with native TreeSHAP illustrates inference. The January--August 2023 final evaluation is reserved for the approved freeze; final performance remains pending.
+\end{abstract}
+\begin{IEEEkeywords}
+flight cancellation, departure delay, point-in-time features, gradient boosting, calibration, SHAP
+\end{IEEEkeywords}
+\input{sections/introduction}
+\input{sections/data}
+\input{sections/methods}
+\input{sections/results}
+\input{sections/system}
+\input{sections/conclusion}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

@@ -1,0 +1,60 @@
+\section{Dataset and Data Sources}
+\subsection{Flight records and versioning}
+The cohort is the Kaggle \emph{Flight Delay and Cancellation Dataset (2019--2023)}, revision 7, distributed by Patrick Zelazko \cite{kaggle}. The audited member \texttt{flights\_sample\_3m.csv} is a roughly 10\% sample of about 29 million underlying BTS Reporting Carrier On-Time Performance records \cite{bts}. Source documentation records 3,000,000 rows over 56 months and 2,999,999 retained flight IDs. Counts here are from the repository audit and manifests. Only development statistics are analyzed. The source archives stay outside Git; full SHA-256 checksums for the ZIP, CSV, airport and weather files are in the reproducibility guide. Kaggle's license is recorded by the audit as Other (specified in description); confirm redistribution terms before distribution.
+
+\begin{table}[ht]
+\caption{Documented development cohort before task filtering}
+\label{tab:counts}
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+Period & Rows & Canceled & Delay eligible\\
+\midrule
+2019--2021 & 1,848,655 & 52,883 & 1,795,772\\
+2022 & 687,860 & 18,448 & 669,412\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Airport, weather and other sources}
+Airport IANA time zones, coordinates, elevations and station mappings come from Arimancy LLC's \emph{US Flights Joined to Observed Airport Weather} collection \cite{arimancy}, pinned at revision \texttt{417479c}. Its weather compilation derives from NOAA NCEI's Global Hourly Integrated Surface Database \cite{noaa}. We adapt the airport reference and hourly observation tables and perform our own cutoff join. Arimancy licenses the compilation under CC BY 4.0 \cite{ccby}; its original sources also acknowledge BTS and OurAirports. Federal holiday rules follow 5 U.S.C. 6103 and OPM dates \cite{opm}.
+
+Full BTS monthly files could improve sample counts. FAA Aviation System Performance Metrics and OPSNET \cite{faaaspm,faaopsnet} provide performance and traffic information, and the FAA Releasable Aircraft Database \cite{faaaircraft} provides registry attributes. These optional inputs are excluded. The sample lacks tail numbers; historical assignment, effective dates and availability for prior-leg and registry features have not been validated. Full BTS ingestion and matching are unmeasured.
+
+\section{Data Cleaning and Integration}
+Ingestion streams CSV into monthly Parquet partitions (zero rejects in the documented v7 ingestion). Keys combine the origin-local service date, DOT carrier ID, flight number, origin, destination and normalized four-digit scheduled departure time. Exact duplicates are collapsed, conflicting keys excluded and audited. Airport codes are uppercased and identifiers normalized. Missing or ambiguous local times are excluded; the archived build excluded one fall DST-ambiguous flight. Numeric schedule attributes remain nullable. A separate label table joins one-to-one on flight ID; mismatches fail the build.
+
+An IANA zone converts scheduled departure into UTC. A scheduled time of 2400 rolls to the next local midnight for conversion while retaining service date and ID. Split assignment uses the original local date. We set
+\begin{equation}
+t_c=t_{\mathrm{scheduled\ departure,UTC}}-60\,\mathrm{min}.
+\end{equation}
+Subtracting elapsed minutes in UTC handles daylight-saving transitions. Actual times, cancellation labels and delay causes are excluded from current-flight features.
+
+For each route end, the airport-to-station mapping selects the latest report with observation timestamp $t_o\leq t_c-\ell$, where $\ell$ is a configurable reporting lag. Hour-bucket labels and the provider's prejoined flight table are unsuitable for this cutoff. Observations older than 120 minutes are stale and those exceeding 360 minutes are missing. Unmatched stations retain null weather and a flag, preserving flight membership. Timestamp violations stop the build. The documented lag-zero build matched both ends for 99.97\% of the audited snapshot; BQN and PSE have weaker coverage. Release time is unavailable. The builder excludes missing reports and invalid timestamps; provider imputation and publication timing require a separate availability audit. A 30-minute lag sensitivity run tests timing uncertainty.
+
+\section{Feature Engineering}
+\begin{table}[ht]
+\caption{Feature sets in the implemented experiment}
+\label{tab:features}
+\centering\small
+\begin{tabular}{lp{0.73\columnwidth}}
+\toprule
+Set & Increment\\
+\midrule
+A & Carrier, origin, destination, scheduled HHMM, duration and distance.\\
+B & A plus coordinates, elevation, weather at both airports, age, missing and stale indicators.\\
+C & B plus 23 calendar, scheduled traffic and rolling history features.\\
+D & Optional aircraft/FAA attributes, excluded.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Set A restricts predictors to six schedule columns. Set B adds 52 numeric columns including airport attributes, weather and timing flags at both ends. Weather covers wind, visibility, temperature, humidity, pressure, precipitation, sky cover and severe-weather indicators. Observation timestamps remain audit metadata.
+
+Set C adds local weekday/month, actual and observed holidays, and capped days until/since a holiday. Weekend holidays shift to Friday or Monday; Juneteenth is included from 2021. Traffic counts exclude the focal flight and use scheduled origin departures within 30 and 180 minutes, and destination arrivals within 30 minutes of scheduled arrival. These reflect the sample and assume archived schedules represent availability at cutoff.
+
+Rolling statistics cover origin 3 h and 24 h, carrier 24 h and route 28 days. For prior operated flights, outcome availability is approximated by scheduled departure plus positive delay; an early departure is treated as available at scheduled departure, as is cancellation. Only outcomes in $(t_c-w,t_c]$ contribute for a window of length $w$. Histories cross month and split boundaries, and the focal flight cannot enter its own history. A brute-force audit of 2,000 sampled rows checks vectorized construction. Sparse rates shrink toward a training-only prior $p_0$ using
+\begin{equation}
+\hat p=(k+10p_0)/(n+10),
+\end{equation}
+where $k$ is the event count and $n$ the eligible count. Counts are retained. The strength and windows were fixed before validation tuning. Proxy times and sample counts limit interpretation.
