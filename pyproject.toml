@@ -20,5 +20,8 @@ dependencies = [
     "xgboost>=2.1",
 ]
 
+[project.optional-dependencies]
+replay = ["streamlit==1.69.0"]
+
 [tool.setuptools.packages.find]
 where = ["src"]

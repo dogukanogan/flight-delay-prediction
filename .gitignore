@@ -9,6 +9,7 @@ kaggle.json
 
 # Python environments, builds, and caches
 .venv/
+.venv-replay/
 __pycache__/
 *.py[cod]
 *.egg-info/

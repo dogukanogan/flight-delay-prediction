@@ -35,6 +35,12 @@ Follow the [reproduction guide](docs/REPRODUCIBILITY.md) for source attribution,
 checksums, real-data commands, validation tables, saved models, troubleshooting
 and the current limits on reproducing figures and the demo.
 
+## Historical replay
+
+Follow the [Streamlit replay guide](docs/REPLAY.md) to prepare four synthetic
+examples or connect trusted development bundles. Use the separate replay
+environment because Streamlit requires a different PyArrow version.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -44,7 +50,7 @@ and the current limits on reproducing figures and the demo.
 | `configs/data/` and `configs/models/` | Study settings and future experiment specifications |
 | `tests/` | Automated checks and synthetic fixtures |
 | `notebooks/` | Exploratory analysis |
-| `app/` | Planned historical replay demo (#7) |
+| `app/` | Streamlit historical replay dashboard and demo dependencies |
 | `reports/` | Reserved for reports and figures (#15 and #17) |
 | `data/` and `artifacts/` | Local inputs and generated outputs, ignored by Git |
 
