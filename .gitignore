@@ -1,6 +1,7 @@
 # Local data, outputs, and credentials
 /data/
 /artifacts/
+/reports/figures/validation/synthetic/
 .env
 .env.*
 .kaggle/

@@ -57,3 +57,7 @@ environment because Streamlit requires a different PyArrow version.
 ## Project plan
 
 Read the [project overview](docs/PROJECT_OVERVIEW.md) for the current status, results, and who owns which issue. The personal plans are [Doğukan's tasks](docs/TASKS_DOGUKAN.md) and [Oğuz's tasks](docs/TASKS_OGUZ.md). Read the [unified project plan](docs/PROJECT_BLUEPRINT.md) for the current status, data and evaluation rules, remaining work, and completion criteria.
+
+## Validation figures
+
+[Generate diagnostic plots and learning curves](docs/DIAGNOSTICS.md) from archived July–December 2022 predictions or reproduce a labeled synthetic demonstration.
