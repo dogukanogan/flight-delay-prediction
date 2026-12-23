@@ -166,7 +166,7 @@ required. See [calibration and freeze](CALIBRATION_AND_FREEZE.md).
 - [Single-flight inference](MODEL_ARTIFACTS.md#single-flight-inference) uses saved bundles.
 - The [final scoring](HOLDOUT_SCORING.md) command exists, but 2023 has not been
   scored. The [Streamlit replay](REPLAY.md) runs in a separate environment.
-  [Validation diagnostics](DIAGNOSTICS.md) use archived predictions. SHAP remains pending.
+  [Validation diagnostics](DIAGNOSTICS.md) use archived predictions. [Native TreeSHAP explanations](EXPLAINABILITY.md) use saved model bundles.
   No notebooks are required. The current tables are documented validation
   results. The CLI produces metrics and comparisons, not typeset reports.
 - For an import failure, activate the environment, check `python -m pip check`

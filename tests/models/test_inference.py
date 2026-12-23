@@ -94,6 +94,25 @@ class InferenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fallback"):
             service(self.path, families=FAMILIES).predict(self.missing)
 
+    def test_shap_matches_inference_route_and_rejects_leakage(self):
+        from flight_delay_prediction.models.explain import explain_flight
+
+        for row in (self.normal, self.missing):
+            prediction = self.b.predict(row)
+            for task, score in zip(TASKS, (prediction.cancellation_probability,
+                                          prediction.delay_15_probability_if_operated,
+                                          prediction.delay_minutes_if_operated)):
+                result = explain_flight(self.b, task, row)
+                self.assertEqual(result.feature_set, prediction.feature_set)
+                self.assertEqual(result.fallback_used, prediction.fallback_used)
+                self.assertEqual(result.family, prediction.families[task])
+                self.assertEqual(result.calibrated, prediction.calibrated.get(task, False))
+                self.assertAlmostEqual(result.prediction[0], score)
+        with self.assertRaisesRegex(ValueError, "Unexpected fields"):
+            explain_flight(self.b, "cancellation", dict(self.normal, cancelled=1))
+        with self.assertRaisesRegex(ValueError, "fallback"):
+            explain_flight(service(self.path, families=FAMILIES), "cancellation", self.missing)
+
     def test_separate_partitions_and_report_lag(self):
         self.assertEqual(self.b.predict(self.schedule, weather=self.weather), self.b.predict(self.normal))
         with self.assertRaisesRegex(ValueError, "flight_id"):
