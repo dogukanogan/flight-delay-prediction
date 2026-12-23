@@ -95,6 +95,23 @@ def main() -> int:
                         help="Freeze from a working tree with uncommitted changes. Not for the final freeze.")
     freeze.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
 
+    score = commands.add_parser(
+        "score-holdout", help="Score the frozen A, B, and C models once on 2023, or rehearse on 2022.")
+    score.add_argument("--models", type=Path, nargs=3, required=True,
+                       help="The three freeze-experiment output directories.")
+    score.add_argument("--signed", type=Path, nargs=3, required=True,
+                       help="The three reviewed freeze manifests, as committed under frozen/.")
+    score.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
+    score.add_argument("--labels", type=Path, required=True, help="Label directory from build-labels.")
+    score.add_argument("--weather-features", type=Path, required=True, help="Set B directory.")
+    score.add_argument("--set-c-features", type=Path, required=True, help="Set C directory.")
+    score.add_argument("--output", type=Path, required=True, help="New output directory.")
+    score.add_argument("--rehearsal", action="store_true",
+                       help="Run on 2022 to check the pipeline. Reads no 2023 row and needs no sign-off.")
+    score.add_argument("--bootstrap", type=int, default=100, help="Day-level bootstrap resamples.")
+    score.add_argument("--seed", type=int, default=42)
+    score.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
     set_b = commands.add_parser("build-set-b", help="Join cutoff-safe weather to the Set A features.")
     set_b.add_argument("--features", type=Path, required=True, help="Set A feature directory.")
     set_b.add_argument("--airports", type=Path, required=True, help="Airport reference Parquet.")
@@ -178,6 +195,15 @@ def main() -> int:
                 extra = f", threshold {entry['threshold']:.4f}, scores {entry['scores_used']}" if "threshold" in entry else ""
                 print(f"{task}: {entry['family']} from {entry['run']}{extra}")
             print(f"Manifest: {args.output / MANIFEST_NAME} (status {manifest['status']})")
+            return 0
+        if args.command == "score-holdout":
+            from .evaluation.holdout import score_holdout
+
+            result = score_holdout(
+                args.models, args.signed, args.features, args.labels, args.weather_features,
+                args.set_c_features, args.output, args.rehearsal, args.bootstrap, args.seed)
+            print(f"{result['run']}: scored {', '.join(result['tasks'])}")
+            print(f"Results: {args.output / 'results.json'}")
             return 0
         if args.command == "build-set-c":
             from .data.set_c import build_set_c

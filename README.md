@@ -4,14 +4,15 @@ A CENG 480 project that studies cancellation risk, departure delay probability, 
 
 ## Reproduce a small run
 
-Use CPython 3.11 (the CI version), Git and a POSIX shell. The package supports
-Python 3.11 or newer. The exact runtime pins target 3.11. On macOS install the
+Use CPython 3.14 (the CI version, and the one the models were frozen with), Git
+and a POSIX shell. The exact runtime pins target 3.14, and the frozen models
+load only with Python 3.14 and the pinned library versions. On macOS install the
 OpenMP runtime with `brew install libomp` if needed.
 
 ```sh
 git clone https://github.com/dogukanogan/flight-delay-prediction.git
 cd flight-delay-prediction
-python3.11 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt -e .
 python -m pip check
@@ -27,6 +28,8 @@ against Brier scores and MAE. It uses five training flights and ten validation
 flights (eight delay eligible). Outputs are removed automatically. No credentials
 or external datasets are needed. The full suite also exercises synthetic weather,
 rolling features, boosted training, comparisons and freezing.
+
+The one-time 2023 run and its rehearsal are described in [holdout scoring](docs/HOLDOUT_SCORING.md).
 
 Follow the [reproduction guide](docs/REPRODUCIBILITY.md) for source attribution,
 checksums, real-data commands, validation tables, saved models, troubleshooting

@@ -16,7 +16,7 @@ The research question is how much airport context, historical weather, holidays,
 
 | Work | Verified status |
 | --- | --- |
-| Repository and CI | Python 3.11 is the CI version. The package requires Python 3.11 or later and currently depends on PyArrow. CI installs the package, checks the study config, and runs the unit suite. The [CI run for the Set A PR](https://github.com/dogukanogan/flight-delay-prediction/actions/runs/47398284303) passed. |
+| Repository and CI | Python 3.14 is the CI version and the version of the frozen models. The package declares Python 3.11 or later, and the exact pins in `requirements.txt` target 3.14. CI installs the package, checks the study config, and runs the unit suite. The [CI run for the Set A PR](https://github.com/dogukanogan/flight-delay-prediction/actions/runs/47398284303) passed. |
 | Week 1 | Dataset audit, schedule contract, baseline evaluation protocol, and the seven-case synthetic fixture reader are merged. Issues #2, #3, #4, and #5 are closed. |
 | Kaggle ingestion | [PR #13](https://github.com/dogukanogan/flight-delay-prediction/pull/13) is merged and #10 is closed. The v7 archive yielded 3,000,000 rows in 56 monthly Parquet files with zero ingestion rejects. |
 | Set A schedule features | [PR #14](https://github.com/dogukanogan/flight-delay-prediction/pull/14) is merged and #11 is closed. It produced 2,999,999 unique flight IDs. The Arimancy reference covered all 380 origins. One flight was excluded because its local departure time was ambiguous during the fall daylight-saving transition. |
@@ -167,12 +167,12 @@ The project is complete when a reviewer can reproduce a small end-to-end run, tr
 | `app/`, `reports/`, `notebooks/` | Demo, figures and results, and exploratory work |
 | `data/` and `artifacts/` | Git-ignored raw inputs, generated Parquet files, training outputs, and model artifacts |
 
-Run from the repository root using Python 3.11 or later.
+Run from the repository root using Python 3.14.
 
 ```sh
-python3 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
+python -m pip install -r requirements.txt -e .
 python -m flight_delay_prediction check-config
 python -m unittest discover -s tests -v
 ```
