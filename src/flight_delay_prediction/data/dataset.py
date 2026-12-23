@@ -73,6 +73,23 @@ def attach_set_c(table: pa.Table, set_c: Path, split: str) -> tuple[pa.Table, li
     return _attach(table, set_c, split, "set_c.parquet", set_c_inputs(set_c), "Set C")
 
 
+def set_d_inputs(set_d: Path) -> list[str]:
+    """Names of the previous-leg columns that may be model inputs, from the Set D report."""
+    return _report_inputs(set_d / "set_d_report.json")
+
+
+def attach_set_d(table: pa.Table, set_d: Path, split: str) -> tuple[pa.Table, list[str]]:
+    """Append the Set D inputs plus prior_link, which says whether Set D applies to a flight."""
+    names = set_d_inputs(set_d)
+    table, _ = _attach(table, set_d, split, "set_d.parquet", [*names, "prior_link"], "Set D")
+    return table, names
+
+
+def linked_only(table: pa.Table) -> pa.Table:
+    """The flights with a usable previous leg, the only ones the Set D models see."""
+    return table.filter(pc.equal(table.column("prior_link"), 1.0))
+
+
 def _report_inputs(path: Path) -> list[str]:
     return list(json.loads(path.read_text(encoding="utf-8"))["model_inputs"])
 
