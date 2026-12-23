@@ -268,7 +268,8 @@ def _dataset(features, labels, weather, set_c) -> dict:
     if weather is not None:
         report = json.loads((weather / "weather_report.json").read_text(encoding="utf-8"))
         info["weather"] = {"directory": weather.name, "weather_sha256": report["weather_sha256"],
-                           "report_lag_minutes": report["report_lag_minutes"], "max_age_minutes": report["max_age_minutes"]}
+                           "report_lag_minutes": report["report_lag_minutes"], "max_age_minutes": report["max_age_minutes"],
+                           "stale_after_minutes": report["stale_after_minutes"]}
     if set_c is not None:
         report = json.loads((set_c / "set_c_report.json").read_text(encoding="utf-8"))
         info["set_c"] = {"directory": set_c.name, "version": report["version"], "prior_strength": report["prior_strength"],

@@ -161,7 +161,8 @@ required. See [calibration and freeze](CALIBRATION_AND_FREEZE.md).
   DuckDB or Polars. Local JSON manifests and Parquet predictions replace
   MLflow tracking. Optuna is used. [Sample-based histories and the exclusion
   of Set D](BTS_AND_SET_D_DECISION.md) limit coverage.
-- Final scoring (#8), diagnostic figures and SHAP (#17), inference (#6) and
+- [Single-flight inference](MODEL_ARTIFACTS.md#single-flight-inference) uses saved bundles.
+- Final scoring (#8), diagnostic figures and SHAP (#17) and
   the Streamlit demo (#7) have no runnable entry points in this revision.
   No notebooks are required. The current tables are documented validation
   results. The CLI produces metrics and comparisons, not typeset reports.
