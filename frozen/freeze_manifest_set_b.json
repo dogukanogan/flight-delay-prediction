@@ -96,8 +96,8 @@
   "seed": 42,
   "selection_rule": "per task, the family with the best Jan-Jun 2022 score across the listed runs",
   "sign_offs": {
-    "author": null,
-    "reviewer": null
+    "author": "Do\u011fukan Ogan, 2026-12-23",
+    "reviewer": "O\u011fuz Arda Orhan, 2026-12-23 (confirmation relayed by Do\u011fukan Ogan)"
   },
   "slices": {
     "airport": {
@@ -139,7 +139,7 @@
       "rule": "origin-local service month: DJF, MAM, JJA, SON"
     }
   },
-  "status": "pending_review",
+  "status": "frozen",
   "tasks": {
     "cancellation": {
       "best_params": {
