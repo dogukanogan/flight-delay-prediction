@@ -155,8 +155,7 @@ def build(artifacts):
     text(s, 0.9, 1.6, 11.5, 2.2, "Multi-Source Flight Delay and Cancellation Prediction Using Machine Learning",
          44, WHITE, True, font="Cambria")
     text(s, 0.9, 4.4, 11.5, 0.5, "Doğukan Ogan and Oğuz Arda Orhan", 24, WHITE)
-    text(s, 0.9, 5.1, 11.5, 0.9, ["CENG 480 · Fall 2026/2027",
-                                  "Department of Computer Engineering, Çankaya University"], 18,
+    text(s, 0.9, 5.1, 11.5, 0.9, "CENG 480 · Fall 2026/2027", 18,
          RGBColor(0xC8, 0xDD, 0xE1))
 
     # 2
