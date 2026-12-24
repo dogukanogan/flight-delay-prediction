@@ -23,6 +23,8 @@ Baselines and at least two boosted approaches, ablation, chronological tuning & 
 
 \emph{Modeling.} Class weighting was listed ``as appropriate'' and was not applied, to keep probabilities at natural prevalence. Tuning used at most 300,000 rows, as the proposal allowed. Absolute-error regression was added when squared error failed against the median.
 
+\emph{Comparison after scoring.} The frozen plan scored one family per task on 2023. The comparison of all three families was added afterwards and is marked as such; it played no part in any choice.
+
 \emph{Testing.} The prototype was checked by automated tests and a scripted walkthrough. No study with human users was run, and latency was measured on synthetic models only.
 
 \subsection{Risks that materialized}

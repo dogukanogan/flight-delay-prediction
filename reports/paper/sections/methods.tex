@@ -14,8 +14,18 @@ CatBoost, XGBoost and LightGBM fit the same eligible rows and feature sets. Thei
 
 Natural prevalence is retained without class weights or class-rebalancing sampling. Rare cancellation is addressed through average precision (AP), probability calibration and validation-only threshold selection.
 
+\subsection{Preprocessing and leakage}
+Boosted trees receive missing values as they are, with no imputation or scaling. The linear baselines one-hot encode categories and median-impute and standardize numeric columns. Every encoder, imputer, scaler, category level, shrinkage prior and model is fit on 2019--2021 rows only; 2022 is used for choosing settings, calibration and thresholds, and 2023 is used only for testing. No input is computed from information after the cutoff.
+
+\subsection{Why these methods}
+All three boosted families handle high-cardinality categories, missing values and nonlinear interactions on millions of rows. Comparing them shows whether results depend on the algorithm; logistic and linear regression show what a linear model reaches with the schedule. Losses are log loss (logistic regression and boosted classifiers), squared error (linear regression) and absolute error (boosted regressors). Logistic regression uses the L-BFGS solver with at most 300 iterations; the boosted models add trees by gradient boosting at the tuned learning rate.
+
+\subsection{Tools and libraries}
+Python 3.14, pandas 3.1.2, NumPy 2.5.5, PyArrow 27.0.0, scikit-learn 1.10.0, CatBoost 1.2.10, LightGBM 4.7.0, XGBoost 3.4.1, Optuna 5.1.0, Matplotlib 3.11.2 and joblib 1.6.0 \cite{sklearn,pandas,numpy,arrow,matplotlib}; the dashboard uses Streamlit 1.69. Exact pins are in \texttt{requirements.txt}.
+
 \section{Hyperparameter Optimization}
-Optuna \cite{optuna2019} uses Tree-structured Parzen Estimator (TPE) sampling with 12 trials per family and task, at most 300,000 randomly sampled eligible training rows, and seed 42 for sampling, fitting and tuning. The search varies learning rate (0.03--0.3), number of rounds (100--400), L2 penalty and family-specific tree complexity. CatBoost varies depth, XGBoost depth and minimum child weight, and LightGBM leaf count and minimum leaf samples. AP (maximize) and MAE (minimize) on January--June 2022 determine settings. The winner is refit on all eligible 2019--2021 rows.
+Optuna \cite{optuna2019} uses Tree-structured Parzen Estimator (TPE) sampling with 12 trials per family and task, at most 300,000 randomly sampled eligible training rows, and seed 42 for sampling, fitting and tuning. The search varies learning rate (0.03--0.3), number of rounds (100--400), L2 penalty and family-specific tree complexity. CatBoost varies depth, XGBoost depth and minimum child weight, and LightGBM leaf count and minimum leaf samples. AP (maximize) and MAE (minimize) on January--June 2022 determine settings. Every family's best setting is refit on all eligible 2019--2021 rows; Table~\ref{tab:params} lists them.
+\input{tables/param_tables}
 
 \section{Experimental Protocol}
 \begin{table}[ht]

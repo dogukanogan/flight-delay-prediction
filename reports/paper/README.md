@@ -6,12 +6,13 @@ Issue #15. The source is IEEEtran conference format (two columns), pending confi
 
 From the repository root:
 
+    python reports/paper/score_families.py --artifacts artifacts --processed data/processed
     python reports/paper/generate_tables.py
     python reports/paper/generate_figures.py --artifacts artifacts --processed data/processed
     cd reports/paper
     tectonic main.tex
 
-`generate_tables.py` reads only committed files (`reports/holdout-2023/` and `frozen/`). `generate_figures.py` also needs the ignored run artifacts and processed data, so its figures and tables are committed. Alternatively to Tectonic, with TeX Live:
+`score_families.py` writes `reports/holdout-2023/families.json` (post hoc: all three families on 2023; needs the run artifacts and data). `generate_tables.py` reads only committed files (`reports/holdout-2023/` and `frozen/`). `generate_figures.py` also needs the ignored run artifacts and processed data, so its figures and tables are committed. Alternatively to Tectonic, with TeX Live:
 
     latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 

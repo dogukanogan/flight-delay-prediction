@@ -17,6 +17,25 @@ Jan--Aug 2023 & 463,484 & 7,809 & 455,675\\
 \end{tabular}
 \end{table}
 
+The dataset is public at \url{https://www.kaggle.com/datasets/patrickzel/flight-delay-and-cancellation-dataset-2019-2023} (accessed 4 December 2026). The CSV has 32 columns; only schedule fields enter the models as current-flight inputs, and the outcome fields define labels. The feature sets have 6 (A), 58 (B), 81 (C) and 85 (D) model inputs.
+
+\subsection{Targets, class balance and missing values}
+\begin{table}[ht]
+\caption{Class balance by split (\%)}
+\label{tab:balance}
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+Split & Canceled & Delay $\geq15$ & Diverted\\
+\midrule
+2019--2021 (train) & 2.86 & 15.84 & 0.22\\
+2022 (validation) & 2.68 & 21.31 & 0.24\\
+2023 (test) & 1.68 & 22.81 & 0.27\\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:balance} gives the targets: cancellation as a share of all flights, delay as a share of delay-eligible flights. Schedule inputs are complete apart from scheduled duration (0.001\% missing in training). Weather values are mostly present: temperature, humidity, wind speed, visibility and flags are missing in under 0.2\% of rows at either end, pressure in under 0.9\%, one-hour precipitation and sky cover in 1--4\%, and wind direction in about 14\%. Wind gust (84--86\%) and snow depth (over 99\%) are missing by nature, since they are reported only when they occur.
+
 \subsection{Airport, weather and other sources}
 Airport IANA time zones, coordinates, elevations and station mappings come from Arimancy LLC's \emph{US Flights Joined to Observed Airport Weather} collection \cite{arimancy}, pinned at revision \texttt{417479c}. Its weather compilation derives from NOAA NCEI's Global Hourly Integrated Surface Database \cite{noaa}. We adapt the airport reference and hourly observation tables and perform our own cutoff join. Arimancy licenses the compilation under CC BY 4.0 \cite{ccby}; its original sources also acknowledge BTS and OurAirports. Federal holiday rules follow 5 U.S.C. 6103 and OPM dates \cite{opm}.
 
@@ -66,4 +85,4 @@ where $k$ is the event count and $n$ the eligible count. Counts are retained. Th
 \subsection{The previous flight}
 Set D follows the tail number. A previous flight is \emph{linked} when it was scheduled within 24 hours before, was due at this flight's origin, and was due before this departure. Its four inputs are the scheduled turn time, its departure delay if it had left by $t_c$, its arrival delay if it had landed by $t_c$, and the minutes it was overdue if it had not. Nothing observed after $t_c$ is used.
 
-Two leakage risks shaped the rule. In 2021--2022, flights with a broken aircraft chain were delayed 58\% of the time against 18\% for linked ones, a pattern that comes from how records are written after the fact. Set D is therefore trained and applied only on linked flights, and every other flight keeps its Set C prediction, so missing values cannot reveal the broken chain. Canceled flights often lack a tail number, so cancellation receives no Set D inputs.
+Two leakage risks shaped the rule. In development data, flights whose aircraft chain was broken were delayed far more often than linked ones, a pattern that comes from how records are written after the fact. Set D is therefore trained and applied only on linked flights, and every other flight keeps its Set C prediction, so missing values cannot reveal the broken chain. Canceled flights often lack a tail number, so cancellation receives no Set D inputs.

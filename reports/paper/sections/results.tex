@@ -5,8 +5,15 @@ Average precision (AP) summarizes the precision--recall curve; a constant rankin
 \subsection{Model families}
 Table~\ref{tab:families} compares the three boosted families on 2022. They are close: CatBoost leads slightly for the classifiers and LightGBM for delay minutes. The choice of information matters far more than the choice of algorithm. Regression was first fit with squared error, which lost to a constant median on MAE because the target is heavily right-skewed; the reported regressors use absolute error.
 
-\subsection{Holdout comparison}
-The holdout contains 463,484 flights, of which 455,675 operated. Tables~\ref{tab:holdout_class} and~\ref{tab:holdout_reg} give every method on identical flights. The logistic and linear baselines see the schedule only.
+\subsection{Unified method comparison}
+Tables~\ref{tab:unified_class} and~\ref{tab:unified_reg} put all five classification methods (prevalence, logistic regression, CatBoost, LightGBM, XGBoost) and the regression methods on identical 2023 flights. The frozen design had scored only the family selected on 2022. After that one-time scoring we refit the other families with their recorded 2022 settings and scored them for this comparison; no model, threshold or choice changed, and the refits of the selected families reproduced the archived predictions.
+
+\input{tables/unified_tables}
+
+The three boosted families are close: with the previous flight, delay AP lies between 0.719 and 0.726. The families frozen on 2022 also have the highest AP on 2023 for both classification tasks, on every feature set compared here. CatBoost's lead is largest for rare cancellations (0.302 against 0.290 and 0.272), possibly because of how it encodes high-cardinality categories, which we did not test separately. For delay minutes the picture is mixed: CatBoost has a slightly lower MAE than the frozen LightGBM on Set C (16.60 against 16.63), LightGBM is best on Set D, and XGBoost has the lowest RMSE on Set D. All boosted models are far ahead of logistic regression, which sees only the schedule.
+
+\subsection{Holdout comparison by feature set}
+The holdout contains 463,484 flights, of which 455,675 operated. Tables~\ref{tab:holdout_class} and~\ref{tab:holdout_reg} give the frozen models of each feature set on identical flights, with their calibration error. The logistic and linear baselines see the schedule only.
 
 \input{tables/holdout_tables}
 
@@ -52,4 +59,4 @@ The ordering A, B, C, D holds in the pooled seasonal results (Table~\ref{tab:sea
 In the 2022 rehearsal, which is not a result, delay AP was 0.706 for Set D and cancellation AP 0.385 for Set C. In 2023 these are 0.726 and 0.302. Cancellation prevalence fell from 2.7\% to 1.7\%, which alone lowers AP, and cancellations cluster in disruption weeks. Nothing was retuned after seeing 2023.
 
 \subsection{Timing sensitivity}
-Development checks on the earlier sample-based features found that a 30-minute weather reporting lag left results unchanged, and a two-hour outcome lag kept most of the gain. In the pilot, using inbound information one hour older lowered delay AP from 0.71 to 0.65: fresher information is worth more, as expected.
+Development checks on the earlier sample-based features found that a 30-minute weather reporting lag left results unchanged, and a two-hour outcome lag kept most of the gain.

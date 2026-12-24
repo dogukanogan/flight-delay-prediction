@@ -3,6 +3,19 @@ Disruption forecasts can support planning before a scheduled flight departs. A r
 
 This work asks whether airport weather, calendar effects, scheduled traffic and recent recorded operations contribute predictive information beyond the schedule. We compare simple baselines and three boosted-tree families on identical eligible flights, estimate risk at a 60-minute lead time, and preserve a chronological holdout for the final comparison, which was scored once after the models were frozen. A further objective is reproducible inference and historical replay, displaying model provenance, observation timing and individual prediction explanations.
 
+\subsection{Project description and justification}
+Flight delays and cancellations disrupt airline operations and passenger travel. The project builds an explainable system that estimates, before scheduled departure, cancellation risk, the risk of a departure delay of at least 15 minutes, and delay minutes for U.S. domestic flights of January 2019--August 2023, as an academic decision-support prototype. It draws on supervised machine learning (classification and regression), data engineering and databases, temporal and spatial data analysis, statistical learning, explainable AI, software engineering and visualization.
+
+\subsection{Novelty: previous work and new aspects}
+Previous work, reviewed below, shows that weather and network delay states help to predict delays and that boosted trees suit mixed tabular data. We do not claim a new learning algorithm. The new aspects are in the experiment: (i) schedule, observed weather, airport data, calendar and operational history are joined at one point in time; (ii) every input must have been observable 60 minutes before departure, including the state of the inbound aircraft; (iii) identical flights are compared across progressively richer feature sets, so each source has a measured contribution; and (iv) claims were written down and models frozen before the final year was scored.
+
+\subsection{Complexity: challenges and how they were solved}
+\emph{Time and place.} Local schedules, daylight saving and midnight rollover are converted to UTC with airport time zones, and weather is joined backward from the cutoff with staleness limits.
+\emph{Scale.} 29.4 million history flights are processed in monthly Parquet partitions, and rolling counts are computed with vectorized searches and checked by brute-force recounts.
+\emph{Leakage through records.} Tail numbers are written after the fact, so the previous-flight inputs are restricted to linked flights and kept away from cancellation.
+\emph{Rare and skewed targets.} Cancellations are 1.7--2.9\% of flights and delay minutes are heavily right-skewed; we use average precision, calibration, validation-only thresholds and an absolute-error loss.
+\emph{Shift.} The data span the pandemic, so splits are strictly chronological.
+
 \section{Related Work}
 Rebollo and Balakrishnan \cite{rebollo2014} used random forests with local and network delay states to forecast departures over horizons of two to 24 hours. Their study motivates airport and route context. Choi et al.\ \cite{choi2016} investigated weather-induced airline delay classification using schedules and weather forecasts with supervised learners and class sampling. Our weather features use archived observations preceding a fixed cutoff, and labels cover reported departure disruptions regardless of cause. Differences in inputs, targets and lead time preclude direct numerical comparisons.
 
