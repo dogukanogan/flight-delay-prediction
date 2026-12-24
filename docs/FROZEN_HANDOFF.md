@@ -1,8 +1,9 @@
 # Frozen technical handoff
 
 Doğukan owns final report and slide integration. The IEEE report must be **8–12
-pages excluding references and appendices**. Use the reviewed code that merged
-PRs #33 and #34 and the January–August 2023 archive.
+pages excluding references and appendices**. Use the January–August 2023 archive and the reviewed code from PRs #33, #34
+and #36. PR #36 is on `main` at merge `104aa71`. The Issue #17 follow-up
+uses a separate worktree based on that merge.
 
 ## Package and trust
 
@@ -76,8 +77,10 @@ python3.14 -m venv .venv-replay
 
 Install libomp on macOS if needed. The experiment uses PyArrow 27.0.0.
 Streamlit 1.69.0 requires PyArrow below 27. The replay lock uses 26.0.1.
-The two dependency checks passed. All applicable pins matched (34 experiment,
-58 replay). The local Python was 3.14.0 on macOS arm64. The bundle build used
+Both environments passed their dependency checks. All applicable pins matched
+(34 experiment, 58 replay). The follow-up also installed both lockfiles from
+a local wheel cache into fresh temporary Python 3.14 environments and checked
+the study configuration in both. The local Python was 3.14.0 on macOS arm64. The bundle build used
 3.14.5. The loader checks major and minor Python versions and the model
 library pins. CatBoost and LightGBM supplied native TreeSHAP for the actual
 models. XGBoost imported successfully. The project uses native contributions
@@ -106,10 +109,50 @@ missing weather and stale weather in that order. IDs and scores are in
 `invalid` to check rejection. See [replay](REPLAY.md) for exact routes
 and the aircraft assignment limitation.
 
-The UI evidence covers six flights, 18 displayed predictions and 18 native
-explanations, task model versions, weather warnings and a malformed ID.
-Streamlit AppTest exercised the controls. Browser paint time and human
-usability ratings were outside these measurements.
+On the resumed machine, some Desktop files were iCloud placeholders. A current
+read-back matched all 418 supplied files in the extracted Downloads package
+against the previous SHA-256 inventory. In the serving checkout, 187 of 424
+paths were readable and matched, and 237 were marked dataless. The initial
+live launch reached Streamlit and exposed an import failure. A second launch
+with cached pinned packages reached the app and exposed an unreadable local
+weather Parquet. The package-backed launch used the same Python 3.14 replay
+interpreter, the restored pinned libraries, and
+`artifacts/acceptance-follow-up/replay-local-package.json` pointing directly to
+the verified Downloads copy. This leaves the existing checkout files intact.
+The follow-up Chrome check displayed the ordinary flight's 0.3%/5.6%/0.0
+forecast, C/D/D model versions and the cancellation explanation in log-odds.
+It also confirmed the missing-weather Set A fallback and the stale-but-usable
+weather warning that kept C/D/D. A fresh AppTest passed the ordinary forecast
+plus the well-formed absent ID and malformed ID cases. See `artifacts/acceptance-follow-up/live-apptest.log`.
+
+The recovered Chrome walkthrough and AppTest each cover the six examples.
+The walkthrough recorded all 18 displayed predictions and 18 task-specific
+native explanations, including the model digests and additive output
+scales. It also exercised the Filters search and malformed ID handling.
+See `artifacts/acceptance-follow-up/browser-recovered/` in the serving
+checkout for the evidence JSON and screenshots. The sample below is
+ordered as cancellation, conditional 15-minute risk and conditional minutes.
+
+| Case | Stable flight ID | Forecast | Route |
+|---|---|---|---|
+| Ordinary, linked | `2022-07-22\|19977\|459\|DEN\|MSP\|0954` | 0.3%, 5.6%, 0.0 min | C / D / D |
+| Delayed, linked | `2022-07-15\|19805\|2269\|BOS\|ORD\|1734` | 3.7%, 100.0%, 104.0 min | C / D / D |
+| Canceled | `2022-07-03\|20397\|5088\|ORF\|PHL\|0825` | 3.7%, 9.4%, 0.0 min | C / C / C |
+| Unlinked | `2022-07-09\|20409\|1447\|HPN\|TPA\|1730` | 0.4%, 29.8%, 0.7 min | C / C / C |
+| Missing weather | `2022-07-10\|20304\|5592\|MTJ\|DEN\|0736` | 2.7%, 11.9%, 0.0 min | A / A / A |
+| Stale within maximum age | `2022-07-03\|19977\|1162\|BQN\|EWR\|0105` | 1.4%, 10.6%, 0.2 min | C / D / D |
+
+In **Find a flight**, select **Examples** and each listed ID, or use **Flight
+ID** and enter an ID directly. **Filters** can find the first flight by date
+2022-07-22, DOT carrier 19977 and flight number 459. Check the scheduled
+departure, cutoff, weather status, previous-leg flag and three task versions.
+Open **Local explanation**, enable **Calculate native TreeSHAP** and select
+each task. The expected scales are log-odds and unclipped delay minutes.
+**Reveal recorded outcome** displays the observed result separately. In
+**Flight ID**, try `invalid` and `2022-07-22|19977|99999|DEN|MSP|0954`; both
+should show an error without a forecast. The severe case's 100.0% is a
+rounded UI display. Browser paint times and human usability ratings were
+outside the measurements.
 
 | Measurement | Result | Scope |
 |---|---:|---|
@@ -127,19 +170,28 @@ each delay task. D reproduced 633,767 linked rows per delay task. All
 also matched. The batch archive retained weather flags. Interactive replay
 uses A for missing or expired weather. Compare those cases with the A archive.
 
-The frozen runner selected 67 of 117 discovered tests before fixture setup.
-All 67 passed, including the six new guards and real-bundle tests. See
-`artifacts/frozen-demo/read-only-tests.txt`. Fifty tests invoke fitting,
-tuning, calibration, freeze or scoring through setup or test bodies. Review
-the runner's exclusions after changes to the suite. Full-suite acceptance
-remains open.
+The restricted frozen runner passed 67 of 117 discovered tests. The recovered
+full replay-environment run subsequently passed all **117 tests** in
+**146.542 seconds**, with **0 failures, 0 errors and 0 skips**. Synthetic
+fitting, calibration, freezing and scoring occurred in an isolated test
+snapshot with temporary output directories. The suite includes real-artifact
+read-only inference checks. The log is
+`artifacts/acceptance-follow-up/recovered-suite.log`. The follow-up reran the
+complete suite on a fresh isolated snapshot with the pinned replay runtime.
+It passed **117 tests in 530.544 seconds**, with **0 failures, 0 errors and
+0 skips** while the development diagnostic was running. The log and
+before-and-after proof files are in `artifacts/acceptance-follow-up/offline/`.
 
-Two earlier test filters allowed synthetic work. One started a CatBoost
-trial during artifact setup. A second ran one-trial LightGBM jobs in a
-temporary full-history fixture, produced temporary bundles and reached
-the D refit before interruption during serialization. Its scoring step
-was never reached. All original package files matched Downloads afterward.
-The four approved manifests and the official JSON and slices matched Git.
+The log contains pandas `Series.dt.dayofweek` and scikit-learn logistic
+regression `C` deprecation warnings. The package integrity proofs matched
+before and after the full run. They cover 418 supplied files, four approved
+manifests, the official results JSON and slices CSV. The aggregate SHA-256 of
+the sorted file-hash mapping is
+`4f500acfb840136e154959acb4965ffa56493f6ec7738ef98cf7835cdf48ff5e`.
+
+Two earlier synthetic test attempts were interrupted. One reached a CatBoost
+trial. The other entered the D refit and stopped during serialization before
+fixture scoring. The partial artifact outputs were excluded from acceptance.
 
 ## Archive-only rendering
 
@@ -147,6 +199,10 @@ The four approved manifests and the official JSON and slices matched Git.
 .venv-experiment/bin/python -m flight_delay_prediction.reporting.final artifacts/diagnostics-repeat
 .venv-experiment/bin/python -m flight_delay_prediction.reporting.final_shap artifacts/explanations-repeat --size 128
 ```
+
+A fresh archive-only audit verified the numerical outputs, every PNG digest,
+48 pages across the two PDFs, and all 18 SHAP contribution CSVs. The log is
+`artifacts/acceptance-follow-up/archive-verification.log`.
 
 The audit covers 463,484 cancellation rows and 455,675 eligible operated flights.
 It matched method metrics, original decisions, calibration, regression severity,
@@ -189,39 +245,66 @@ directories. The CSVs with individual explanation IDs stay with the experiment.
   See [interpretation and output scales](EXPLAINABILITY.md) and
   [the archived audit](DIAGNOSTICS.md). Associations carry no causal meaning.
 
-## Proposed review and staging
+## Technical acceptance
 
-Run the following commands only when preparing the local commits. Review each
-staged diff separately. Keep data, models, the local replay JSON, archives and
-rendered outputs out of these commits. The final diagnostics share the trust
-checks and model selection used by replay, so one PR keeps both review steps
-on a common base.
+| Issue | Status | Evidence |
+|---|---|---|
+| #6 Inference | COMPLETED AND VERIFIED | Eleven verified model files, fitted preprocessing, calibrators and cutoffs. Synthetic contract checks and exact archived parity cover validation, task outputs, version metadata and feature routing. |
+| #7 Streamlit | COMPLETED AND VERIFIED | Actual frozen bundles, six historical replay cases, task-specific TreeSHAP, cutoff and weather checks, browser evidence, AppTest and measured latency. Human-participant usability and mobile layouts are outside the recorded walkthrough. |
+| #11 Reproducibility | COMPLETED AND VERIFIED | Python 3.14 environment pins, configuration validation, the README's 15-flight smoke test, full suite, package hashes, data acquisition sources, tuning budget and documented deviations. |
+| #17 Archive diagnostics and SHAP | COMPLETED AND VERIFIED | Official scores, 374 archived slices, saved thresholds and original 95% intervals, 30 diagnostics and 18 SHAP panels. |
+| #17 Classification learning curves | COMPLETED AND VERIFIED | Three series, nine development fits and three comparable archived full-size points. |
+| #17 Regression learning curves and complete figure package | BLOCKED | The user paused the experiment after the active classifiers. Six LightGBM fits remain, followed by the two regression curves and the combined figure package. |
+
+The authors should retain the stated limitations on retrospective aircraft
+assignment, weather publication timing and the eight-month official
+evaluation. A multi-year or pandemic subgroup comparison on the final
+archive is unavailable. The source-license caveat and proposed tool
+deviations are recorded in [reproducibility](REPRODUCIBILITY.md) and
+[proposal traceability](PROPOSAL_TRACEABILITY.md).
+
+## Development results at the pause
+
+The classification runs completed for C cancellation, C delay ≥15 and
+linked D delay ≥15. See
+`artifacts/development-17/learning-curves-2026-12-24/completed-classification/`
+in the Issue #17 worktree for the three PNGs, PDF and score metadata.
+The nine completed checkpoints are in the parent run directory. Both
+50% classifiers finished and wrote their checkpoints before the workers
+stopped at the first regression task. The remaining six fits are the C and
+linked D delay-minutes regressors at 10%, 25% and 50%. Their archived
+100% measurements already exist. The full five-series report and combined
+technical figure package await those six results.
+
+| Series | Jul–Dec 2022 flights | AP at 10% | AP at 25% | AP at 50% | Archived AP at 100% |
+|---|---:|---:|---:|---:|---:|
+| C cancellation | 349,591 | 0.39676 | 0.40932 | 0.41688 | 0.41447 |
+| C delay ≥15 | 342,046 | 0.46924 | 0.47380 | 0.47612 | 0.47682 |
+| D linked delay ≥15 | 324,974 | 0.70612 | 0.71187 | 0.71394 | 0.71494 |
+
+All of these are AP on uncalibrated probabilities with seed 42. The C and
+D delay series use different eligibility cohorts. The source and restart
+procedure are in [diagnostics](DIAGNOSTICS.md).
+
+## Git handoff
+
+Keep PR #36 and the shared branch history intact. Prepare the follow-up from
+`feature/17-development-learning-curves` in its separate worktree. Leave
+`docs/FINAL_COMPLETION_AUDIT_2026-12-23.md` and
+`reports/presentation/DRAFT_slides.html` out of the PR. The serving checkout
+already had these two paths staged when the follow-up began. Keep the
+datasets, model files, output archives, experiment checkpoints, credentials
+and environments local.
 
 ```sh
-git add -- .gitignore app/streamlit_app.py src/flight_delay_prediction/models/inference.py src/flight_delay_prediction/models/previous_leg.py src/flight_delay_prediction/models/explain.py src/flight_delay_prediction/reporting/frozen.py src/flight_delay_prediction/reporting/replay_check.py docs/REPLAY.md
+git add -- docs/DIAGNOSTICS.md docs/FROZEN_HANDOFF.md docs/PROPOSAL_TRACEABILITY.md docs/REPRODUCIBILITY.md src/flight_delay_prediction/reporting/archives.py src/flight_delay_prediction/reporting/learning.py
 git diff --cached --check
-git commit -m "feat: route frozen delay tasks and replay explanations through Set D (#6, #7)"
-
-git add -- src/flight_delay_prediction/reporting/figures.py src/flight_delay_prediction/reporting/final.py src/flight_delay_prediction/reporting/final_shap.py tests/test_frozen_replay.py tests/run_frozen_checks.py docs/DIAGNOSTICS.md docs/EXPLAINABILITY.md docs/REPRODUCIBILITY.md docs/PROPOSAL_TRACEABILITY.md docs/FROZEN_HANDOFF.md
-git diff --cached --check
-git commit -m "feat: audit archived diagnostics and verify frozen native SHAP (#11, #17)"
-git push -u origin feature/7-set-d-streamlit
+git diff --cached --name-status
+git commit -m "Add development classification learning curves and verify frozen handoff"
+git push -u origin feature/17-development-learning-curves
 ```
 
-Suggested PR title **Verify frozen inference and integrate Set D replay, diagnostics and SHAP**.
-Use issue references while coordinating the remaining learning-curve and
-test evidence.
-
-## Remaining coordination
-
-Issue 17 needs a genuine learning curve. The existing development code fits a
-fixed model configuration on nested 2019–2021 subsets and uses the same
-July–December 2022 evaluation rows. The only learning PNG found is synthetic.
-Doğukan should supply real archived points with sample sizes, model, seed and
-cohort or coordinate a separately authorized development run. The existing
-development comparator excludes D. Keep the scored holdout out of that work.
-
-Issues 6 and 7 have frozen-package and replay evidence. Issue 11 has environment,
-parity and setup checks. The unfiltered suite remains outstanding. Doğukan
-should review the inventory and select panels within the IEEE body limit.
-
+Suggested PR title **Add development classification learning curves and verify
+the frozen handoff**. Describe the nine completed classification fits, raw AP,
+archived 100% markers, paused regression fits, browser evidence, full-suite
+result, and package checksums. Reference #17 while the regression work is open.

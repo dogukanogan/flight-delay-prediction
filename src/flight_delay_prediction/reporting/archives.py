@@ -57,7 +57,7 @@ def match(reference, other):
 
 
 class Archive:
-    def __init__(self, source):
+    def __init__(self, source, *, allow_set_d=False):
         path = Path(source)
         if path.is_dir():
             choices = [path / name for name in ("freeze_manifest.json", "metrics.json") if (path / name).is_file()]
@@ -73,7 +73,11 @@ class Archive:
         self.baseline = data.get("evaluation_split") == "validation"
         self.name = data.get("run_id", self.root.name)
         self.dataset = data["dataset"]["label_manifest_sha256"]
-        if (data.get("holdout_used") is not False or self.feature not in FEATURE_SETS
+        linked_delay_archive = (
+            allow_set_d and self.feature == "D" and self.frozen
+            and set(data["tasks"]) == {"delay_15", "delay_minutes"}
+        )
+        if (data.get("holdout_used") is not False or (self.feature not in FEATURE_SETS and not linked_delay_archive)
                 or not self.name or not self.dataset or not data["tasks"]
                 or not set(data["tasks"]) <= TASKS.keys()):
             raise ValueError(f"{path}: invalid validation run metadata.")
