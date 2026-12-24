@@ -47,6 +47,9 @@ class Prediction:
     missing_weather: bool | None
     stale_weather: bool | None
     fallback_used: bool
+    task_paths: dict[str, str]
+    task_versions: dict[str, str]
+    task_runs: dict[str, str]
 
 
 def _utc(value, name):
@@ -228,24 +231,48 @@ class InferenceService:
         frame = pd.DataFrame([inputs], columns=[*SET_A_COLUMNS, *selected.extra])
         return selected, frame, missing, stale
 
+    def prepare_task(self, task, row, *, weather=None, context=None, prior=None):
+        selected, frame, missing, stale = self.prepare(row, weather=weather, context=context)
+        return selected.models[task], frame, selected is not self, missing, stale
+
+    @staticmethod
+    def _score(task, model, frame):
+        value = float(model.predict(frame)[0])
+        if not math.isfinite(value) or value < 0 or (TASKS[task]["kind"] == "classification" and value > 1):
+            raise ValueError(f"Invalid prediction for {task}. Check model and input compatibility.")
+        return value
+
     def predict(self, row: Mapping, *, weather: Mapping | None = None,
                 context: Mapping | None = None) -> Prediction:
         """Score one feature-only row. Never join labels or reconstruct historical outcomes."""
         selected, frame, missing, stale = self.prepare(row, weather=weather, context=context)
-        scores = {}
-        for task, model in selected.models.items():
-            value = float(model.predict(frame)[0])
-            if not math.isfinite(value) or value < 0 or (TASKS[task]["kind"] == "classification" and value > 1):
-                raise ValueError(f"Invalid prediction for {task}. Check model and input compatibility.")
-            scores[task] = value
-        classifiers = {k: m for k, m in selected.models.items() if TASKS[k]["kind"] == "classification"}
+        return self._predict_prepared(row, selected, frame, missing, stale)
+
+    def _predict_prepared(self, row, selected, frame, missing, stale, *, delays=None, extended=None):
+        """Evaluate only the chosen task models and record the exact artifacts used."""
+        models = dict(selected.models)
+        if delays is not None:
+            models.update(delays.models)
+        scores = {task: self._score(task, model, extended if delays and task in delays.models else frame)
+                  for task, model in models.items()}
+        fallback = selected is not self
+        path = "schedule_fallback" if fallback else f"set_{selected.feature_set.lower()}"
+        paths = dict.fromkeys(models, path)
+        version = selected.version
+        if delays is not None:
+            paths.update(dict.fromkeys(delays.models, "set_d"))
+            version += "+" + delays.version
+            path = "set_d"
+        classifiers = {k: m for k, m in models.items() if TASKS[k]["kind"] == "classification"}
         return Prediction(
             flight_id=row["flight_id"], cancellation_probability=scores["cancellation"],
             delay_15_probability_if_operated=scores["delay_15"], delay_minutes_if_operated=scores["delay_minutes"],
-            model_version=selected.version, run_id=selected.run_id, feature_set=selected.feature_set,
-            feature_path="schedule_fallback" if selected is not self else f"set_{self.feature_set.lower()}",
-            families={k: m.family for k, m in selected.models.items()},
+            model_version=version, run_id=selected.run_id, feature_set="D" if delays else selected.feature_set,
+            feature_path=path, task_paths=paths,
+            task_versions={k: m.model_version for k, m in models.items()},
+            task_runs={k: m.run_id for k, m in models.items()},
+            families={k: m.family for k, m in models.items()},
             calibrated={k: m.calibrator is not None for k, m in classifiers.items()},
             thresholds={k: m.threshold for k, m in classifiers.items()},
-            missing_weather=missing, stale_weather=stale, fallback_used=selected is not self,
+            missing_weather=missing, stale_weather=stale, fallback_used=fallback,
         )

@@ -19,11 +19,11 @@ def fmt(value):
     return "N/A" if value is None else f"{value:.3f}"
 
 
-def page(title, note, synthetic, height=5.7):
+def page(title, note, synthetic, height=5.7, *, holdout=False):
     fig = Figure(figsize=(7.16, height))
     fig.text(.02, 1 - .16 / height, "SYNTHETIC FIXTURE   /   NOT STUDY RESULTS" if synthetic else
-             "DEVELOPMENT   /   VALIDATION ONLY", size=8, weight="bold", color=GOLD, va="top")
-    fig.text(.98, 1 - .16 / height, "JUL – DEC 2022", size=8, ha="right", color=MUTED, va="top")
+             "ARCHIVED HOLDOUT   /   2023" if holdout else "DEVELOPMENT   /   VALIDATION ONLY", size=8, weight="bold", color=GOLD, va="top")
+    fig.text(.98, 1 - .16 / height, "JAN – AUG 2023" if holdout else "JUL – DEC 2022", size=8, ha="right", color=MUTED, va="top")
     fig.text(.02, 1 - .36 / height, title, size=11.5 if len(title) > 48 else 13, weight="bold", color=INK, va="top")
     fig.text(.02, 1 - .63 / height, note, size=8, color=INK, va="top")
     return fig
@@ -49,7 +49,7 @@ def classification(task, frame, scores, info, synthetic):
     prevalence = m["positive_prevalence"]
     fig = page(TITLES[task] + "   /   " + info["label"],
                f"AP {fmt(m['average_precision'])}     ROC-AUC {fmt(m['roc_auc'])}     Brier {fmt(m['brier'])}"
-               f"     n = {len(frame):,}     Positive = {m['positive_count']:,} ({prevalence:.2%})", synthetic, 6.45)
+               f"     n = {len(frame):,}     Positive = {m['positive_count']:,} ({prevalence:.2%})", synthetic, 6.45, holdout=info.get("holdout", False))
     (pr, roc), (cm, cal) = fig.subplots(2, 2)
     pr.set_title("Precision–recall")
     roc.set_title("ROC")
@@ -79,9 +79,9 @@ def classification(task, frame, scores, info, synthetic):
                     color="white" if count > .55 * matrix.max() else INK)
         cm.set(xticks=[0, 1], yticks=[0, 1], xticklabels=["No", "Yes"], yticklabels=["No", "Yes"],
                ylabel="Observed", xlabel="Predicted")
-        cm.set_title(f"Saved threshold ≥ {m['threshold']:.4f}")
+        cm.set_title(info["decision"] if "decision" in info else f"Saved threshold ≥ {m['threshold']:.4f}")
     extent = .05
-    for name, color, marker in (("raw", BLUE, "o"), ("calibrated", GOLD, "s")):
+    for name, color, marker in (("raw", BLUE, "o"), ("calibrated", GOLD, "s"), ("archived", TEAL, "o")):
         if name not in info["probabilities"]:
             continue
         observed, predicted = calibration_curve(frame.y_true, frame[name], n_bins=CALIBRATION_BINS,
@@ -95,7 +95,8 @@ def classification(task, frame, scores, info, synthetic):
     cal.legend(loc="best")
     footer = (f"Precision {fmt(m['precision'])}     Recall {fmt(m['recall'])}     F1 {fmt(m['f1'])}"
               if "threshold" in m else "Decision metrics unavailable")
-    fig.text(.02, .018, footer + "     •     Calibration and threshold selection overlap this window.", size=7.5)
+    fig.text(.02, .018, footer + ("     •     Decisions frozen before scoring." if info.get("holdout") else
+                                     "     •     Calibration and threshold selection overlap this window."), size=7.5)
     finish(fig)
     cm.grid(False)
     return fig
@@ -105,7 +106,7 @@ def regression(frame, scores, info, synthetic):
     m = info["metrics"]
     fig = page(TITLES["delay_minutes"] + "   /   " + info["label"],
                f"MAE {m['mae_minutes']:.2f} min     RMSE {m['rmse_minutes']:.2f} min     "
-               f"R² {fmt(m['r2'])}     n = {len(scores):,}", synthetic, 6.25)
+               f"R² {fmt(m['r2'])}     n = {len(scores):,}", synthetic, 6.25, holdout=info.get("holdout", False))
     (actual, hist), (scatter, severity) = fig.subplots(2, 2)
     y = frame.y_true.to_numpy(float)
     residual = scores - y

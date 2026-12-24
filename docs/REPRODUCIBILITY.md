@@ -5,6 +5,13 @@ Use the same shell at the repository root for the blocks below. Record
 `git rev-parse HEAD`, `python --version` and `python -m pip freeze` with your results.
 Use a clean checkout for a freeze. All output directories must be new.
 
+## Read-only replay after the freeze
+
+For the approved A/B/C v2/D bundles, use the [frozen handoff](FROZEN_HANDOFF.md).
+It covers the pinned environments, artifact checks, validation parity, replay,
+and archived figures. The training and freeze commands below describe the
+original build process.
+
 ## Environment
 
 CI installs the project and [exact runtime pins](../requirements.txt) together
@@ -161,14 +168,12 @@ required. See [calibration and freeze](CALIBRATION_AND_FREEZE.md).
 
 - The implementation uses PyArrow, pandas and NumPy for data work, without
   DuckDB or Polars. Local JSON manifests and Parquet predictions replace
-  MLflow tracking. Optuna is used. [Sample-based histories and the exclusion
-  of Set D](BTS_AND_SET_D_DECISION.md) limit coverage.
-- [Single-flight inference](MODEL_ARTIFACTS.md#single-flight-inference) uses saved bundles.
-- The [final scoring](HOLDOUT_SCORING.md) command exists, but 2023 has not been
-  scored. The [Streamlit replay](REPLAY.md) runs in a separate environment.
-  [Validation diagnostics](DIAGNOSTICS.md) use archived predictions. [Native TreeSHAP explanations](EXPLAINABILITY.md) use saved model bundles.
-  No notebooks are required. The current tables are documented validation
-  results. The CLI produces metrics and comparisons, not typeset reports.
+  MLflow tracking. The [full BTS history](FULL_HISTORY.md) supplies the real
+  Set C v2 inputs and the linked Set D delay features.
+- [Official results](HOLDOUT_RESULTS.md) cover the completed 2023 evaluation.
+  Use [frozen replay](REPLAY.md), [archive diagnostics](DIAGNOSTICS.md) and
+  [native SHAP](EXPLAINABILITY.md) to inspect the approved bundles. The final
+  figures and evidence are indexed in [the handoff](FROZEN_HANDOFF.md).
 - For an import failure, activate the environment, check `python -m pip check`
   and repeat the editable install from the repository root. On macOS, a
   missing `libomp.dylib` requires the OpenMP runtime.
