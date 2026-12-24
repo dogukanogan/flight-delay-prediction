@@ -26,6 +26,16 @@ The holdout contains 463,484 flights, of which 455,675 operated. Tables~\ref{tab
 \end{figure}
 Each step helps, and every interval in Table~\ref{tab:differences} excludes zero (Fig.~\ref{fig:ablation}). The steps differ greatly in size. Weather roughly quadruples cancellation AP over the schedule, from a very low base, but moves delay minutes by only 0.06 minutes. Recent operations triple cancellation AP again. The previous flight raises delay AP by 0.237 and lowers MAE by 3.4 minutes, more than all earlier steps together. On the 95\% of operated flights with a linked previous flight, delay AP is 0.478 for Set C and 0.732 for Set D.
 
+\subsection{Learning curves}
+To see whether more training flights would help, each selected model was refitted on nested random samples of 10, 25 and 50\% of the eligible 2019--2021 rows, with its family and settings unchanged, and compared with the archived full fit on July--December 2022 (Fig.~\ref{fig:learning}; raw probabilities; no decision used these curves). The curves are almost flat. From 10\% to 100\%, cancellation AP moves from 0.397 to 0.414 (0.417 at 50\%), delay AP from 0.469 to 0.477 with Set C and from 0.706 to 0.715 with Set D, and MAE from 14.36 to 14.35 and from 9.38 to 9.27 minutes. More flights described by the same inputs would therefore add little; the larger gains above came from new information. The curves use one sample per size without intervals, and the history features were computed beforehand from all flights before each cutoff, so they describe only the sample size of the estimator.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/learning_curves.pdf}
+\caption{Development learning curves (July--December 2022). Set D covers linked flights only, so compare each line with itself.}
+\label{fig:learning}
+\end{figure}
+
 \subsection{Thresholds, calibration and curves}
 \begin{figure*}[tb]
 \centering

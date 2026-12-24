@@ -9,6 +9,7 @@ From the repository root:
     python reports/paper/score_families.py --artifacts artifacts --processed data/processed
     python reports/paper/generate_tables.py
     python -m flight_delay_prediction.reporting.final_shap artifacts/shap-2023 --size 128
+    python -m flight_delay_prediction.reporting.learning --source-root . --output artifacts/development-17/learning-curves
     python reports/paper/generate_figures.py --artifacts artifacts --processed data/processed
     python -m flight_delay_prediction.reporting.replay_check artifacts/demo-report --ui  # dashboard environment, see docs/REPLAY.md
     cd reports/paper
