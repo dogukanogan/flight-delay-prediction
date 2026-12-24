@@ -12,6 +12,28 @@ It covers the pinned environments, artifact checks, validation parity, replay,
 and archived figures. The training and freeze commands below describe the
 original build process.
 
+## Run the complete acceptance suite
+
+From the repository root use the replay environment so Streamlit tests run
+alongside the synthetic modelling fixtures and frozen bundle checks.
+
+```sh
+.venv-replay/bin/python -m unittest discover -s tests -v
+```
+
+The approved local package enables the bundle-backed tests. A checkout with
+no frozen archive and an environment with no Streamlit may report skips.
+The test summary distinguishes skips from passes. Use the README smoke command
+as a quick clean-checkout check. Run any synthetic fitting in an isolated
+workspace with its own temporary directory. Keep the official package
+read-only and compare its SHA-256 inventory before and after acceptance.
+
+For technical figures, use [archive rendering and the development
+learning curves](DIAGNOSTICS.md) and [native SHAP](EXPLAINABILITY.md).
+Committed results and slices are the numerical sources for the official
+report. The paper directory has maintainer-owned build instructions. Its
+separate family-scoring script is outside the archive-only reproduction.
+
 ## Environment
 
 CI installs the project and [exact runtime pins](../requirements.txt) together

@@ -39,13 +39,13 @@ Technical update after PRs #33 and #34. This checklist follows Issue #15 and the
 | MAE, RMSE, R², signed error and severity | Verified archive | evaluation/metrics.py and archived severity panels |
 | Matched A/B/C ablation and paired bootstrap intervals | Verified archive | reporting/final.py, matched linked and unlinked delay panels, archived differences and confidence limits |
 | Airport, season, year/period, missing-weather groups | Partial | 374 official rows checked, plus descriptive local hours. Eight months in one year, no independent pandemic cohort |
-| Failure analysis, PR/ROC/calibration/residual/learning figures | Partial | DIAGNOSTICS.md, 30 real panels. Real learning curves outstanding |
+| Failure analysis, PR/ROC/calibration/residual/learning figures | Partial | DIAGNOSTICS.md and FROZEN_HANDOFF.md; 30 archived panels and three genuine classification learning curves. Six regression fits and final figure packaging remain |
 | Global/local SHAP, alignment and additivity | Verified with limits | reporting/final_shap.py, EXPLAINABILITY.md. Final-score reconstruction for 2023 and native margins checked on validation |
 | Artifact persistence, verified loading, offline parity | Verified | reporting/replay_check.py, tests/test_frozen_replay.py, FROZEN_HANDOFF.md |
-| Streamlit replay and SHAP, outcomes separate | Verified with AppTest | app/streamlit_app.py, REPLAY.md, C v2 and D routing with A fallback |
-| System tests, latency, usability | Partial | FROZEN_HANDOFF.md, 67 read-only tests passed, six real AppTest cases and latency samples. Full suite and human ratings outstanding |
+| Streamlit replay and SHAP, outcomes separate | Verified | app/streamlit_app.py, REPLAY.md, FROZEN_HANDOFF.md; frozen browser walkthrough and AppTest, C v2 and D routing with A fallback |
+| System tests, latency, usability | Verified with scope limits | FROZEN_HANDOFF.md; 117-test full pass, six frozen browser cases and measured service timings. No human-participant ratings or mobile walkthrough recorded |
 | Exact setup, acquisition and reproduction | Implemented | README.md, requirements.txt, app/requirements.txt, REPRODUCIBILITY.md, tests/test_smoke.py |
-| Experiment tracking and proposed tools | Deviation documented | JSON manifests/checksums/joblib and CLI; MLflow omitted; native SHAP |
+| Experiment tracking and proposed tools | Deviation documented | pandas/PyArrow/NumPy for data, Matplotlib for diagnostics, native TreeSHAP, project holiday rules and zoneinfo, JSON manifests/checksums/joblib and CLI. No DuckDB, Polars, MLflow, Seaborn or standalone SHAP package in the audited workflow |
 | IEEE report, references, editable slide skeleton | Implemented draft | reports/paper/main.tex, sections/, references.bib, reports/presentation/OUTLINE.md; instructor format unverified |
 | Final submission, presentation and demo rehearsal | Pending | #2, #8, #9; approved scores/figures, frozen demo, synchronize report and slides |
 
