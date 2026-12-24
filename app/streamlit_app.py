@@ -15,6 +15,8 @@ from flight_delay_prediction.__main__ import DEFAULT_CONFIG
 from flight_delay_prediction.data.replay import RESULT_LIMIT, ReplayStore, flight_date, outcome_text
 from flight_delay_prediction.data.study import load_study_config
 from flight_delay_prediction.models.inference import InferenceService
+from flight_delay_prediction.models.previous_leg import PreviousLegService
+from flight_delay_prediction.data.full_history import SET_D_INPUTS
 from flight_delay_prediction.models.explain import explain_flight
 
 st.set_page_config(page_title="Flight replay · CENG 480", page_icon="✈️", layout="wide")
@@ -22,12 +24,15 @@ ERRORS = (OSError, ValueError, LookupError, TypeError, ImportError, EOFError, Ru
 
 
 @st.cache_resource(show_spinner="Verifying model bundles…")
-def load_service(root, selection, fallback):
+def load_service(root, selection, fallback, delay=None):
     def load(bundle, backup=None):
         return InferenceService(root / bundle["manifest"], trusted_manifest_sha256=bundle["sha256"],
                                 families=bundle.get("families"), fallback=backup)
 
-    return load(selection, load(fallback) if fallback else None)
+    base = load(selection, load(fallback) if fallback else None)
+    if delay:
+        return PreviousLegService(base, root / delay["manifest"], trusted_manifest_sha256=delay["sha256"])
+    return base
 
 
 @st.cache_data(max_entries=32, ttl=300, show_spinner=False)
@@ -37,20 +42,21 @@ def search(store, *filters):
 
 @st.cache_data(max_entries=64, ttl=300, show_spinner=False)
 def inputs(store, key, feature_set):
-    return store.inputs(key, feature_set)
+    return *store.inputs(key, feature_set), store.prior_leg(key)
 
 
 @st.cache_data(max_entries=128, ttl=300, show_spinner="Calculating native TreeSHAP…")
-def cached_explanation(_service, model_identity, task, schedule, weather, context):
+def cached_explanation(_service, model_identity, task, schedule, weather, context, prior):
     # Identity includes both bundles and their selected task models. Inputs are
     # hashed too, so changed observations or cutoffs cannot reuse a result.
-    return explain_flight(_service, task, schedule, weather=weather, context=context)
+    return explain_flight(_service, task, schedule, weather=weather, context=context, prior=prior)
 
 
 def explanation_identity(service):
+    base = getattr(service, "base", service)
     return tuple((bundle.version, tuple((task, model.model_version)
                                         for task, model in bundle.models.items()))
-                 for bundle in (service, service.fallback) if bundle is not None)
+                 for bundle in (service, base, base.fallback) if bundle is not None)
 
 
 def select_flight(store, examples):
@@ -173,11 +179,14 @@ def details(row, weather, result, elapsed):
             st.write(f"**{row[side]}** · {status}")
     with right.container(border=True):
         st.markdown("**Model provenance**")
-        st.write(f"Set {result.feature_set} · {result.feature_path} · {elapsed:.0f} ms inference")
-        st.caption(f"Run {result.run_id} · Version {result.model_version[:12]}")
+        st.write(f"{elapsed:.0f} ms inference · " + " / ".join(dict.fromkeys(result.task_paths.values())))
+        for task, label in (("cancellation", "Cancellation"), ("delay_15", "Delay ≥15 min"),
+                            ("delay_minutes", "Minutes")):
+            st.caption(f"{label} · {result.task_paths[task]} · {result.families[task]} · "
+                       f"{result.task_runs[task]} · {result.task_versions[task][:12]}")
         with st.expander("Model details"):
             st.code(result.model_version, language=None)
-            st.json(result.families)
+            st.json(result.task_versions)
 
 
 FEATURE_LABELS = {
@@ -186,6 +195,10 @@ FEATURE_LABELS = {
     "destination": "Destination airport",
     "minute_of_day": "Departure minute of day",
     "scheduled_elapsed_minutes": "Scheduled flight duration (min)",
+    "prior_turn_minutes": "Scheduled turnaround (min)",
+    "prior_dep_delay": "Previous departure delay (min)",
+    "prior_arr_delay": "Previous arrival delay (min)",
+    "prior_overdue_minutes": "Overdue at cutoff (min)",
     "distance_miles": "Distance (miles)",
 }
 
@@ -210,7 +223,7 @@ def contribution_rows(explanation):
     return positive, negative
 
 
-def local_explanation(service, schedule, weather, context):
+def local_explanation(service, schedule, weather, context, prior):
     with st.expander("Local explanation"):
         if not st.checkbox("Calculate native TreeSHAP", key="enable_shap"):
             return
@@ -220,7 +233,7 @@ def local_explanation(service, schedule, weather, context):
         task = tasks[label]
         try:
             explanation = cached_explanation(service, explanation_identity(service), task,
-                                             schedule, weather, context)
+                                             schedule, weather, context, prior)
         except ERRORS as exc:
             st.info(f"Explanation unavailable. {exc}")
             return
@@ -269,7 +282,7 @@ def main():
     root = path.parent
     study = load_study_config(DEFAULT_CONFIG)
     store = ReplayStore(study, root / config["features"], **{
-        name: root / config[name] for name in ("weather", "set_c", "labels") if config.get(name)})
+        name: root / config[name] for name in ("weather", "set_c", "labels", "set_d") if config.get(name)})
     if config.get("synthetic"):
         st.info("Synthetic demonstration · These flights and estimates illustrate the workflow only.")
     with st.sidebar:
@@ -281,15 +294,28 @@ def main():
         st.info("Select a flight in the sidebar to replay its forecast.")
         return
     flight_date(key)
-    service = load_service(root, config["primary"], config.get("fallback"))
-    schedule, weather, context = inputs(store, key, service.feature_set)
+    if config.get("delay") and not store.set_d:
+        raise ValueError("Configure the Set D feature directory with the delay bundle.")
+    service = load_service(root, config["primary"], config.get("fallback"), config.get("delay"))
+    schedule, weather, context, prior = inputs(store, key, getattr(service, "base", service).feature_set)
     start = perf_counter()
-    result = service.predict(schedule, weather=weather, context=context)
+    options = {"prior": prior} if config.get("delay") else {}
+    result = service.predict(schedule, weather=weather, context=context, **options)
     elapsed = (perf_counter() - start) * 1000
     ticket(schedule)
     predictions(result)
     details(schedule, weather, result, elapsed)
-    local_explanation(service, schedule, weather, context)
+    if config.get("delay"):
+        linked = prior is not None and prior["prior_link"] == 1
+        st.write("**Previous aircraft leg** · " + ("Linked" if linked else "No eligible link"))
+        st.caption("BTS identifies the aircraft that actually flew. The aircraft assigned at cutoff may differ.")
+        if linked:
+            with st.expander("Previous leg at cutoff · minutes"):
+                for field in SET_D_INPUTS:
+                    value = prior.get(field)
+                    shown = "Unavailable" if pd.isna(value) else f"{value:g}"
+                    st.write(f"{FEATURE_LABELS[field]} · {shown}")
+    local_explanation(service, schedule, weather, context, prior)
     if store.labels and st.toggle("Reveal recorded outcome", key=f"outcome-{key}"):
         st.info(outcome_text(store.outcome(key)))
 

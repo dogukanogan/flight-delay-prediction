@@ -77,12 +77,42 @@ for fixed source files and seed. Outputs include PNGs (320 dpi), a multipage
 PDF, per-task NPZ files with signed SHAP values and expected values, encoded
 CSV samples, and shap_metadata.json with provenance and checksums.
 
-After final model freeze, the same command accepts replacement frozen manifests.
-For the future approved Issue #8 evaluation, `--scored-results PATH/results.json
---allow-holdout` selects the archived final predictions bound to that manifest.
-Use a separate output under reports/figures/holdout and the final permitted
-feature roots. The development workflow uses validation only. The final-scoring
-branch has no real holdout execution verification.
+## Final routed archive
+
+With the [verified package](FROZEN_HANDOFF.md) and experiment environment, use
+
+```sh
+python -m flight_delay_prediction.reporting.final_shap artifacts/explanations-2023 --size 128
+```
+
+This entry point binds all four bundles to the official results. It samples
+without replacement with seed 42. Global figures show mean absolute native
+contributions and signed distributions. Each cohort excludes flights with a
+missing-weather flag to avoid mixing the batch and interactive policies. A and
+B are schedule and weather ablations. C covers cancellation and unlinked
+delays. D covers linked delays. The linked and unlinked groups differ, so
+compare C and D quality on matched cohorts in the diagnostic panels.
+
+The 2023 branch requests native contributions only. It checks the base plus
+signed contributions through the saved link, any frozen sigmoid and regression
+clipping against existing scores. Final scores cannot independently verify
+the original negative margins clipped to zero. The live development replay
+also checks additivity against independent native margins. The archived batch
+retained weather flags. The schedule-only missing-weather explanation uses
+a July 2022 validation flight and its archived A score.
+
+Read the local examples as descriptions of model behavior. The ordinary
+example has less than 15 minutes of observed delay. Severe uses the largest
+linked delay of at least 60 minutes. The large-error case uses the largest
+remaining absolute delay error. The additional linked example has 15–59
+minutes of delay. Cancellation and unlinked cases use eligible archive rows.
+Recorded outcomes select examples and annotate panels separately. These
+deliberately selected extremes carry no frequency or causal interpretation.
+
+The local CSVs contain signed contributions in fitted feature order. The
+metadata gives the exact IDs, task, model, output units, checksums and PDF
+pages. Treat raw log-odds and unclipped minutes as additive quantities.
+Calibration and clipping apply to the complete model output.
 
 ## Python and Streamlit
 

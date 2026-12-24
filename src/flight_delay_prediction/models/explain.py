@@ -39,7 +39,7 @@ class Explanation:
     stale_weather: bool | None = None
 
 
-def explain_model(model: LoadedModel, inputs: pd.DataFrame) -> Explanation:
+def explain_model(model: LoadedModel, inputs: pd.DataFrame, *, archived=None) -> Explanation:
     """Explain native margins or unclipped minutes, never a postprocessed score.
 
     Tree-path reference distributions are stored in the fitted trees. No new
@@ -65,34 +65,52 @@ def explain_model(model: LoadedModel, inputs: pd.DataFrame) -> Explanation:
 
             pool = Pool(encoded, cat_features=estimator.get_cat_feature_indices())
             values = estimator.get_feature_importance(pool, type="ShapValues", thread_count=1)
-            raw = estimator.predict(pool, prediction_type="RawFormulaVal", thread_count=1)
+            if archived is None:
+                raw = estimator.predict(pool, prediction_type="RawFormulaVal", thread_count=1)
         elif model.family == "xgboost":
             from xgboost import DMatrix
 
             booster = estimator.get_booster()
             matrix = DMatrix(encoded, enable_categorical=True, nthread=1)
             values = booster.predict(matrix, pred_contribs=True, approx_contribs=False)
-            raw = estimator.predict(encoded, output_margin=True)
+            if archived is None:
+                raw = estimator.predict(encoded, output_margin=True)
         else:
             values = estimator.predict(encoded, pred_contrib=True, num_threads=1)
-            raw = estimator.predict(encoded, raw_score=True, num_threads=1)
+            if archived is None:
+                raw = estimator.predict(encoded, raw_score=True, num_threads=1)
     except (ValueError, RuntimeError, TypeError, ImportError) as exc:
         raise ValueError(f"Native TreeSHAP unavailable for {model.family}/{model.task}: {exc}") from exc
 
     # Binary classifiers supported by these libraries expose one positive-class
     # margin. Refuse multiclass or multi-output arrays instead of flattening them.
-    values, raw = np.asarray(values, dtype=float), np.asarray(raw, dtype=float)
+    values = np.asarray(values, dtype=float)
+    if archived is not None:
+        # Only request contributions for archived rows. Check the sum against
+        # the saved value through the existing link, calibration and clipping.
+        raw = values.sum(axis=1)
+    raw = np.asarray(raw, dtype=float)
     if values.shape != (len(encoded), len(encoded.columns) + 1) or raw.shape != (len(encoded),):
         raise ValueError("Unsupported SHAP shape. Expected one scalar output per flight.")
     if not np.isfinite(values).all() or not np.isfinite(raw).all():
         raise ValueError("Nonfinite native SHAP values or margins.")
-    if not np.allclose(values.sum(axis=1), raw, atol=ATOL, rtol=RTOL):
-        raise ValueError("SHAP contributions fail additive reconstruction.")
-    # Check that the margin has the expected link and is the one used by inference.
-    offline = estimator.predict_proba(encoded)[:, 1] if classifier else estimator.predict(encoded)
-    if not np.allclose(expit(raw) if classifier else raw, offline, atol=ATOL, rtol=RTOL):
-        raise ValueError("Unsupported native output link or prediction mismatch.")
-    prediction = np.asarray(model.predict(inputs[required]), dtype=float)
+    if archived is None:
+        if not np.allclose(values.sum(axis=1), raw, atol=ATOL, rtol=RTOL):
+            raise ValueError("SHAP contributions fail additive reconstruction.")
+        # Check that the margin has the expected link and is the one used by inference.
+        offline = estimator.predict_proba(encoded)[:, 1] if classifier else estimator.predict(encoded)
+        if not np.allclose(expit(raw) if classifier else raw, offline, atol=ATOL, rtol=RTOL):
+            raise ValueError("Unsupported native output link or prediction mismatch.")
+        prediction = np.asarray(model.predict(inputs[required]), dtype=float)
+    else:
+        from .freeze import apply_sigmoid
+
+        prediction = np.asarray(archived, dtype=float)
+        linked = expit(raw) if classifier else np.maximum(raw, 0)
+        if model.calibrator is not None:
+            linked = apply_sigmoid(model.calibrator, linked)
+        if prediction.shape != raw.shape or not np.allclose(linked, prediction, atol=ATOL, rtol=RTOL):
+            raise ValueError("SHAP contributions do not reconstruct the archived score.")
     if prediction.shape != raw.shape or not np.isfinite(prediction).all():
         raise ValueError("Invalid postprocessed prediction.")
     return Explanation(model.task, model.family, model.feature_set, model.run_id,
@@ -102,13 +120,14 @@ def explain_model(model: LoadedModel, inputs: pd.DataFrame) -> Explanation:
                        model.calibrator is not None)
 
 
-def explain_flight(service, task, row, *, weather=None, context=None) -> Explanation:
+def explain_flight(service, task, row, *, weather=None, context=None, prior=None) -> Explanation:
     """Reuse validated inference routing, including schedule-only fallback."""
     from dataclasses import replace
 
     if task not in TASKS:
         raise ValueError(f"Unknown explanation task: {task}")
-    selected, frame, missing, stale = service.prepare(row, weather=weather, context=context)
-    explanation = explain_model(selected.models[task], frame)
-    return replace(explanation, fallback_used=selected is not service,
+    model, frame, fallback, missing, stale = service.prepare_task(
+        task, row, weather=weather, context=context, prior=prior)
+    explanation = explain_model(model, frame)
+    return replace(explanation, fallback_used=fallback,
                    missing_weather=missing, stale_weather=stale)

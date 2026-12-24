@@ -1,4 +1,30 @@
-# Validation diagnostics
+# Diagnostics
+
+## Archived January–August 2023 evaluation
+
+Follow [the package and environment checks](FROZEN_HANDOFF.md). From the
+experiment environment, write a new directory with
+
+```sh
+python -m flight_delay_prediction.reporting.final artifacts/diagnostics-2023
+```
+
+The read-only renderer checks the committed results and slices against the
+archive. It checks eligibility, IDs, service dates, outcomes, score ranges,
+matched cohorts, decisions, frozen policies, calibration, subgroup counts
+and keyed slice values. It reads the original paired confidence limits from
+the official results and checks the point differences. It never resamples days.
+The archive has no independent published digest for each prediction Parquet.
+`audit.json` records local SHA-256 values for subsequent comparisons.
+
+Use D for the complete routed delay policy. The decision cutoff is D on linked
+flights and C otherwise. The matched panels separate linked and unlinked
+cohorts. Cancellation stops at C. The airport, season, month and missing-weather
+groups come from the signed definition. Asterisks follow the official count
+rule. Local scheduled hour panels are descriptive additions. Signed error means
+predicted minus observed. Cancellation uses A through C and the saved baselines.
+
+## Development diagnostics
 
 Use the [experiment environment](REPRODUCIBILITY.md) from the repository root.
 For a selected run, set `RUN` to its local freeze directory containing
@@ -53,7 +79,7 @@ r=artifacts/diagnostics-synthetic && python -m flight_delay_prediction.reporting
   Use same-family raw comparisons for ablations. Optional `--intervals` takes
   existing compare-runs JSON files for the corresponding raw directories.
   Only matching July–December paired day intervals are drawn. Missing sets
-  stay unavailable. Set D is excluded.
+  stay unavailable. The validation comparator excludes D. Use the archive command above for routed delays.
 - AP is the primary classification diagnostic, especially for cancellations.
   PR references use the eligible cohort prevalence. Delay applies to operated
   flights. Residuals are predicted minus observed minutes.

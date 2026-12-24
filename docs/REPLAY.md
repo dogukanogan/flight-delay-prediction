@@ -4,7 +4,41 @@ This academic dashboard replays the forecast 60 minutes before scheduled departu
 It has no live feed. The included demonstration uses synthetic schedules, weather,
 outcomes and fitted models. Its scores are unsuitable for reporting model quality.
 
-## Launch locally
+## Frozen replay for the final demo
+
+Use the [frozen handoff](FROZEN_HANDOFF.md) to verify the package and create
+a local configuration. The historical examples use validation dates. Select
+**Examples** for six cases, **Flight ID** for the complete six-part key or
+**Filters** to search a development date. Reveal the outcome only after the
+forecast. The lookup can read train and validation partitions only.
+
+The generated JSON uses `primary` for C v2, `delay` for D and `fallback` for A.
+Each entry contains a fully qualified manifest path and the digest pinned by
+the official archive. `set_c` and `set_d` identify development feature roots.
+The pinned Set B bundle is checked separately for parity. Rebuild the JSON
+after moving the repository. Restrict the config and joblib files to trusted
+local inputs.
+
+`ReplayStore.inputs(id, "C")` supplies schedule, weather and context.
+`ReplayStore.prior_leg(id)` supplies the audited BTS row independently.
+`PreviousLegService(base, manifest, trusted_manifest_sha256=pin)` receives
+these with `predict(row, weather=wx, context=context, prior=prior)`. Read
+`task_paths`, `task_runs`, `task_versions`, `families`, `thresholds` and
+`calibrated` per task. The aggregate feature set describes the delay route.
+
+| Weather at cutoff | Eligible previous leg | Cancellation | Both delays if operated |
+|---|---|---|---|
+| Available, including permitted stale readings | Linked | C v2 | D |
+| Available | Unlinked or absent | C v2 | C v2 |
+| Missing or expired | Either | A | A |
+
+The previous-leg inputs are scheduled turn time, known departure and arrival
+delays, and minutes overdue, all in minutes. Unavailable events stay null.
+The link flag controls routing. The actual aircraft recorded by BTS may differ
+from its assignment one hour before departure. Even a correct historical join
+can give an optimistic estimate of operational performance.
+
+## Launch the synthetic example locally
 
 From the repository root, use Python 3.14 and a **separate environment**.
 Streamlit 1.69 requires PyArrow below 27. The replay pins use 26.0.1 while

@@ -11,6 +11,9 @@ kaggle.json
 # Python environments, builds, and caches
 .venv/
 .venv-replay/
+.venv-experiment/
+oguz-paketi.zip
+/oguz-paketi/
 __pycache__/
 *.py[cod]
 *.egg-info/
