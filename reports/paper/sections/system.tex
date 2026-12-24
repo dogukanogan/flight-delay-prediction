@@ -5,16 +5,16 @@ f(x)=\phi_0+\sum_j\phi_j.
 \end{equation}
 Binary classifier contributions reconstruct positive-class log-odds before calibration; regression contributions reconstruct unclipped minutes. Native path-based reference statistics come from fitted trees. Additivity and finiteness are tested (absolute tolerance $2\times10^{-4}$, relative $2\times10^{-5}$). Global mean absolute SHAP and signed distribution summaries use a seeded sample of 128 eligible primary-path validation flights per task by default. Local cases select ordinary, severe, canceled, mispredicted and weather-missing flights, explaining cancellation for canceled flights and the actual Set A model on fallback. All nine family/task combinations have synthetic tests. Correlated features can redistribute attributions. SHAP describes model behavior and cannot establish causality.
 
-Existing synthetic diagnostic and SHAP outputs are explicitly labeled, with sample identifiers, source model versions, expected values and contributions in metadata. \pending{real global importance, summaries and local plots from approved archives}.
+Existing synthetic diagnostic and SHAP outputs are explicitly labeled, with sample identifiers, source model versions, expected values and contributions in metadata. \pending{global importance and local explanations for the frozen Set C and Set D models}.
 \section{System Architecture and Inference}
-The Python package exposes ingestion, schedule construction, labels, Set B/C joins, baseline/boosted fitting, comparisons, candidate freeze and gated evaluation. Arrow/Parquet supports partitioned lookup. Fitted estimators and encoders are bundled with joblib. Version checks, independently trusted manifest SHA-256 pins and file checksums precede deserialization. Inference validates the normalized flight ID, schedule, cutoff and same-flight weather/context. It rejects outcome or unknown columns and invalid numeric values, then applies saved calibration, thresholds and nonnegative clipping. If either weather end is missing or expired, a compatible Set A service supplies its own predictions, calibrators and thresholds. Replay routing is distinct from scoring matched A/B/C archives with missing-value features.
+The Python package exposes ingestion, schedule construction, labels, Set B/C joins, baseline/boosted fitting, comparisons, freeze, gated evaluation, and staging of the full BTS history. Arrow/Parquet supports partitioned lookup. Fitted estimators and encoders are bundled with joblib. Version checks, independently trusted manifest SHA-256 pins and file checksums precede deserialization. Inference validates the normalized flight ID, schedule, cutoff and same-flight weather/context. It rejects outcome or unknown columns and invalid numeric values, then applies saved calibration, thresholds and nonnegative clipping. If either weather end is missing or expired, a compatible Set A service supplies its own predictions, calibrators and thresholds. A second service adds the Set D delay models on top: it uses them when the previous flight is linked and otherwise returns the Set C prediction. Replay routing is distinct from scoring the matched holdout archives with missing-value features.
 
 \begin{figure}[ht]
 \centering\small
 \begin{tabular}{c}
 \fbox{Source files $\rightarrow$ monthly Parquet}\\[3pt]
 $\downarrow$\\
-\fbox{Schedule + cutoff weather + context}\\[3pt]
+\fbox{Schedule + weather + history + previous flight}\\[3pt]
 $\downarrow$\\
 \fbox{Fitted encoder + trusted model bundles}\\[3pt]
 $\downarrow$\\
@@ -23,18 +23,18 @@ $\downarrow$\\
 \fbox{Streamlit replay + native local SHAP}\\[3pt]
 Separate label lookup $\rightarrow$ optional outcome
 \end{tabular}
-\caption{Implemented development workflow. Training and archived evaluation occur outside the replay UI.}
+\caption{Implemented workflow. Training and archived evaluation occur outside the replay UI.}
 \label{fig:architecture}
 \end{figure}
 
 \section{Streamlit Demonstration and System Testing}
 The dashboard supports stable flight ID and date/carrier/flight-number/airport filters with bounded partition reads, UTC and origin-local clocks, observation times, model provenance, calibration and conditional forecasts. Its outcome toggle reads labels separately after scoring. The shared explanation service provides local values on demand with a model-specific scale.
 
-The related Issue 7 development commit \texttt{e13481f} (separate branch, not yet integrated into this report branch) documents additional signed-contribution display, caching, error handling and system verification. Its synthetic replay uses three LightGBM estimators per bundle. The recorded ordinary, delayed, canceled and missing-weather cases exercise prediction parity and outcome separation. Controlled fixtures verify that a 121-minute-old observation stays on B with a warning and a 361-minute-old observation falls back to A. Invalid IDs, future observations, outcome-derived fields, missing features and incompatible artifacts yield errors. SHAP failure preserves predictions.
+The replay application shows signed local contributions, caches them, and reports errors without a forecast. Its synthetic cases use three LightGBM estimators per bundle and exercise ordinary, delayed, canceled and missing-weather flights, prediction parity and outcome separation. Controlled fixtures verify that a 121-minute-old observation stays on Set B with a warning and a 361-minute-old observation falls back to Set A. Invalid identifiers, future observations, outcome-derived fields and incompatible artifacts raise errors. The dashboard does not yet display Set D predictions.
 
 \begin{table}[ht]
 \centering\small
-\caption{Issue 7 synthetic replay median latencies (ms), separate development commit e13481f}
+\caption{Replay median latencies on synthetic bundles (ms)}
 \label{tab:latency}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrrr}
@@ -49,6 +49,6 @@ Fallback & 7.0 & 8.2 & 8.1 & 8.1\\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:latency} records 20 warm prediction calls per case and 10 uncached local explanation calls per task and case (80 predictions, 120 explanations), macOS 27.3 arm64, CPython 3.14.0, Streamlit 1.69, LightGBM 4.7. Both model bundles loaded in a fresh process after initial imports (five repetitions, median 69.8 ms, range 69.3--99.1 ms). Timing excludes retrieval and rendering. The separate development commit also documents a Safari walkthrough verifying all three explanation scales and Set A fallback; clipping of table columns was observed and corrected. This was an agent-operated check, with no human-participant study.
+Table~\ref{tab:latency} records 20 warm prediction calls per case and 10 uncached local explanation calls per task and case (80 predictions, 120 explanations), macOS 27.3 arm64, CPython 3.14.0, Streamlit 1.69, LightGBM 4.7. Both model bundles loaded in a fresh process after initial imports (five repetitions, median 69.8 ms, range 69.3--99.1 ms). Timing excludes retrieval and rendering. The development record also documents a Safari walkthrough verifying all three explanation scales and Set A fallback; clipping of table columns was observed and corrected. This was an agent-operated check, with no human-participant study.
 
-The current report branch passed all 102 repository tests in 93.7 s in the replay environment. The separate Issue 7 commit reports 105 passing tests. Tests cover temporal features, labels, integrity, offline parity, fallback, SHAP reconstruction, plotting and replay. \pending{reviewed-artifact demo, final parity and repeated deployment latency/usability verification}.
+The repository has 111 automated tests covering temporal rules, labels, the previous-flight link, artifact integrity, offline parity, fallback, SHAP reconstruction and replay; five that need the dashboard packages are skipped where those are not installed. On 40 flights from 2022, the service reproduced the offline scores of the frozen Set C and Set D models exactly. \pending{dashboard with the frozen Set C and Set D models and measured latency}. Code and commands are at \url{https://github.com/dogukanogan/flight-delay-prediction}.

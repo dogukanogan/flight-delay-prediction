@@ -1,99 +1,62 @@
 \section{Results and Model Comparison}
-\subsection{Metrics and validation scope}
-Average precision (AP) summarizes the precision--recall curve; a constant ranking has AP equal to positive prevalence. ROC-AUC measures ranking, Brier score averages $(p_i-y_i)^2$, and precision, recall, F1 and confusion counts use a specified threshold. Reliability diagrams compare predicted and observed rates. The final scorer implements expected calibration error over ten equal-count bins. Regression reports MAE, RMSE, $R^2$, and signed residual $\hat d-d$. Undefined group metrics remain unavailable.
+\subsection{Metrics}
+Average precision (AP) summarizes the precision--recall curve; a constant ranking has AP equal to positive prevalence. ROC-AUC measures ranking, Brier score averages $(p_i-y_i)^2$, and precision, recall, F1 and confusion counts use a stated threshold. Expected calibration error (ECE) uses ten equal-count bins. Regression reports MAE, RMSE, $R^2$ and the signed residual $\hat d-d$.
 
-\begin{table}[ht]
-\centering\small
-\caption{Raw-score Set A validation, Jul--Dec 2022}
-\label{tab:a_metrics}
-\begin{tabular}{lrrr}
-\toprule
-Model & AP & AUC & Brier\\\midrule
-\multicolumn{4}{l}{Cancellation, $n=349{,}591$, prevalence 2.16\%}\\
-Prevalence & .0216 & .500 & .0212\\
-Logistic & .0327 & .628 & .0211\\
-CatBoost & .0335 & .638 & .0211\\
-LightGBM & .0328 & .629 & .0211\\
-XGBoost & .0327 & .630 & .0211\\
-\midrule
-\multicolumn{4}{l}{Delay $\geq15$, $n=342{,}046$, prevalence 20.90\%}\\
-Prevalence & .2090 & .500 & .1679\\
-Logistic & .3323 & .662 & .1591\\
-CatBoost & .3528 & .673 & .1575\\
-LightGBM & .3481 & .671 & .1575\\
-XGBoost & .3471 & .670 & .1576\\
-\bottomrule
-\end{tabular}
-\end{table}
-\begin{table}[ht]
-\centering\small
-\caption{Set A minutes regression, Jul--Dec 2022}
-\label{tab:regA}
-\begin{tabular}{lrrr}
-\toprule Model & MAE & RMSE & $R^2$\\\midrule
-Median & 15.05 & 52.73 & $-.089$\\
-OLS & 19.20 & 50.34 & .008\\
-CatBoost & 19.06 & 50.23 & .012\\
-LightGBM & 19.10 & 50.25 & .011\\
-XGBoost & 19.10 & 50.26 & .011\\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Model families}
+Table~\ref{tab:families} compares the three boosted families on 2022. They are close: CatBoost leads slightly for the classifiers and LightGBM for delay minutes. The choice of information matters far more than the choice of algorithm. Regression was first fit with squared error, which lost to a constant median on MAE because the target is heavily right-skewed; the reported regressors use absolute error.
 
-Tables~\ref{tab:a_metrics}--\ref{tab:regA} reproduce documented validation tables in \texttt{docs/SET\_A\_BOOSTED.md}. The rare-event baseline illustrates why ROC-AUC alone is insufficient. Squared-error models incur higher MAE than the zero-minute median under a heavily right-skewed target, even with improved RMSE and $R^2$. Absolute-error training is therefore evaluated as a separate objective.
+\subsection{Unified method comparison}
+Tables~\ref{tab:unified_class} and~\ref{tab:unified_reg} put all five classification methods (prevalence, logistic regression, CatBoost, LightGBM, XGBoost) and the regression methods on identical 2023 flights. The frozen design had scored only the family selected on 2022. After that one-time scoring we refit the other families with their recorded 2022 settings and scored them for this comparison; no model, threshold or choice changed, and the refits of the selected families reproduced the archived predictions.
 
-\subsection{Feature Ablation Study}
-\begin{table*}[ht]
-\centering\small
-\caption{Matched raw-score validation ablation, July--December 2022. AP higher and MAE lower are preferable. Intervals report C minus B, paired service-day bootstrap.}
-\label{tab:ablation}
-\begin{tabular}{llrrrrl}
-\toprule
-Task (metric) & Family & A & B & C & C--B & 95\% interval\\
-\midrule
-Cancellation (AP) & CatBoost & .0335 & .1256 & .3689 & +.2432 & [.1709,.3131]\\
- & LightGBM & .0328 & .1268 & .3695 & +.2427 & [.1659,.3014]\\
- & XGBoost & .0327 & .1159 & .3536 & +.2377 & [.1441,.3097]\\
-Delay $\geq15$ (AP) & CatBoost & .3528 & .4019 & .4608 & +.0590 & [.0480,.0698]\\
- & LightGBM & .3481 & .3963 & .4586 & +.0623 & [.0522,.0759]\\
- & XGBoost & .3471 & .3986 & .4551 & +.0565 & [.0438,.0689]\\
-Delay minutes (MAE) & CatBoost & 19.06 & 18.55 & 19.05 & +.50 & [.30,.65]\\
- & LightGBM & 19.10 & 18.55 & 19.04 & +.49 & [.34,.64]\\
- & XGBoost & 19.10 & 18.58 & 19.04 & +.45 & [.29,.63]\\
-\bottomrule
-\end{tabular}
-\end{table*}
-Table~\ref{tab:ablation} uses the documented A/B and B/C comparisons in the repository. For LightGBM, B minus A intervals are $[.0469,.1432]$ for cancellation AP, $[.0389,.0565]$ for delay AP and $[-.70,-.41]$ minutes for MAE. Fig.~\ref{fig:ablation} shows the LightGBM pattern. C adds classification signal but worsens squared-error regression versus B. The independent A+C (without weather) run was not conducted. Set D is excluded.
+\input{tables/unified_tables}
 
-\begin{figure}[ht]
+The three boosted families are close: with the previous flight, delay AP lies between 0.719 and 0.726. The families frozen on 2022 also have the highest AP on 2023 for both classification tasks, on every feature set compared here. CatBoost's lead is largest for rare cancellations (0.302 against 0.290 and 0.272), possibly because of how it encodes high-cardinality categories, which we did not test separately. For delay minutes the picture is mixed: CatBoost has a slightly lower MAE than the frozen LightGBM on Set C (16.60 against 16.63), LightGBM is best on Set D, and XGBoost has the lowest RMSE on Set D. All boosted models are far ahead of logistic regression, which sees only the schedule.
+
+\subsection{Holdout comparison by feature set}
+The holdout contains 463,484 flights, of which 455,675 operated. Tables~\ref{tab:holdout_class} and~\ref{tab:holdout_reg} give the frozen models of each feature set on identical flights, with their calibration error. The logistic and linear baselines see the schedule only.
+
+\input{tables/holdout_tables}
+
+\subsection{Feature ablation}
+\begin{figure}[tb]
 \centering
-\includegraphics[width=\columnwidth]{figures/validation_ablation.pdf}
-\caption{Documented raw-score LightGBM validation ablation. Dotted AP lines show positive prevalence; the dashed MAE line shows the training-median baseline.}
+\includegraphics[width=\columnwidth]{figures/holdout_ablation.pdf}
+\caption{Holdout performance as information is added. A: schedule; B: plus weather; C: plus operations; D: plus the previous flight.}
 \label{fig:ablation}
 \end{figure}
+Each step helps, and every interval in Table~\ref{tab:differences} excludes zero (Fig.~\ref{fig:ablation}). The steps differ greatly in size. Weather roughly quadruples cancellation AP over the schedule, from a very low base, but moves delay minutes by only 0.06 minutes. Recent operations triple cancellation AP again. The previous flight raises delay AP by 0.237 and lowers MAE by 3.4 minutes, more than all earlier steps together. On the 95\% of operated flights with a linked previous flight, delay AP is 0.478 for Set C and 0.732 for Set D.
 
-\subsection{Candidate calibrated validation results}
-\input{tables/manifest_tables}
-Tables~\ref{tab:calibrated}--\ref{tab:severity} are generated from committed candidate manifests. F1 in Oct--Dec is optimistic because thresholds were chosen on this window. Cancellation F1 varies substantially between quarters. The absolute-error candidate improves MAE over the median but retains negative $R^2$ and large severe-delay residuals.
+\subsection{Thresholds, calibration and curves}
+\begin{figure*}[tb]
+\centering
+\includegraphics[width=\textwidth]{figures/holdout_curves.pdf}
+\caption{Holdout precision--recall curves (left) and reliability by score decile (right). Dotted lines show prevalence and perfect calibration.}
+\label{fig:curves}
+\end{figure*}
+Fig.~\ref{fig:curves} shows that Set D dominates the delay precision--recall curve and that the frozen probabilities for Sets C and D stay close to observed rates. At its threshold Set D flags delays with precision 0.669 and recall 0.616. Set C finds 1,874 of 7,809 cancellations with 1,855 false alarms (Table~\ref{tab:confusion}): half of its alarms are right, but three in four cancellations are missed. For both classification tasks F1 at the frozen threshold exceeds F1 at 0.5.
+
+\subsection{Success criteria}
+Five claims were written down before scoring: the models beat the baselines; each added information step helps; the chosen probabilities are no more than 0.0005 Brier worse than the alternative; the chosen threshold beats 0.5; and Set D beats Set C on the delay tasks. All are supported for every task they apply to.
 
 \section{Robustness and Error Analysis}
-A 30-minute weather reporting lag (LightGBM) changes B cancellation AP from 0.1268 to 0.1271 and delay AP from 0.3963 to 0.3973; MAE changes from 18.55 to 18.59 minutes. With a two-hour outcome lag on C, LightGBM AP falls from 0.370 to 0.339 for cancellation and from 0.459 to 0.453 for delay, still exceeding B in validation. These checks mitigate timing uncertainty. The documented Set C monthly comparisons improve both classifiers over B throughout 2022. Cancellation performance varies with disruption clusters including December 2022. Training spans the pandemic; prevalence and network patterns may shift. Training-period scores would not provide independent pandemic testing evidence.
+\subsection{Where delay alarms fail}
+\input{tables/error_tables}
+Table~\ref{tab:inbound} explains most of the remaining error. When the inbound aircraft is already late, Set D catches 86\% of the delays. When the inbound is not late, it catches 31\%, and those flights still account for 41\% of all late departures. Their causes, such as a fault, a crew problem or a flow restriction that appears after the cutoff, are not in the inputs. By departure hour (Table~\ref{tab:hour}), flights before 09:00 are hardest: delays have had little time to build up.
 
-The final scorer fixes origin airport (20 busiest train origins, others pooled), meteorological season, month and missing-weather groups. Report eligible counts, positive prevalence and relevant metrics; flag low counts (fewer than 100 positives or 100 regression flights). Empty or single-class metrics remain unavailable. Real archived predictions are absent locally for regenerating diagnostics. \pending{approved subgroup results, ROC/PR and reliability plots, residual plots, learning curves and final matched intervals}.
+\subsection{Severity}
+Table~\ref{tab:severity} shows that delay minutes are strongly underpredicted for severe delays. For departures 60 or more minutes late, Set D misses low by 107 minutes on average against 139 for Set C. Absolute-error training targets the conditional median, so it is a poor estimate of the tail.
 
-The predeclared success criteria require AP above prevalence/logistic and MAE below the training median with paired interval evidence; favorable A--B and B--C differences on matched cohorts; chosen calibration no more than 0.0005 Brier worse than the alternative; higher F1 at the chosen threshold than at 0.5; and complete fixed-slice reporting. These are hypotheses to test on the approved holdout. Negative or mixed outcomes must be retained.
+\subsection{Time and place}
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\columnwidth]{figures/holdout_monthly.pdf}
+\caption{Delay $\geq15$ average precision by month of the holdout.}
+\label{fig:monthly}
+\end{figure}
+The ordering A, B, C, D holds in the pooled seasonal results (Table~\ref{tab:season}). Set D AP ranges from 0.67 to 0.78 by month (Fig.~\ref{fig:monthly}) and from 0.62 (Seattle) to 0.80 (Orlando) across the twenty busiest origins. Only 100 operated holdout flights lack weather at either end, too few to support a claim. Groups with fewer than 100 positive flights are marked in the archived slice file.
 
-\begin{table}[ht]
-\centering\small
-\caption{Reserved final test table, January--August 2023}
-\label{tab:final}
-\begin{tabular}{lp{0.61\columnwidth}}
-\toprule
-Task & Required archived results\\\midrule
-Cancellation & Pending AP/AUC, Brier, precision/recall/F1, confusion and prevalence\\
-Delay $\geq15$ & Pending classifier measures on conditional cohort\\
-Delay minutes & Pending MAE, RMSE, $R^2$, severity and residuals\\
-Ablation/slices & Pending A/B/C, baselines, paired intervals, airport/season/month/weather groups\\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Shift from 2022}
+In the 2022 rehearsal, which is not a result, delay AP was 0.706 for Set D and cancellation AP 0.385 for Set C. In 2023 these are 0.726 and 0.302. Cancellation prevalence fell from 2.7\% to 1.7\%, which alone lowers AP, and cancellations cluster in disruption weeks. Nothing was retuned after seeing 2023.
+
+\subsection{Timing sensitivity}
+Development checks on the earlier sample-based features found that a 30-minute weather reporting lag left results unchanged, and a two-hour outcome lag kept most of the gain.

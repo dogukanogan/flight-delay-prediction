@@ -5,20 +5,22 @@
 \newcommand{\pending}[1]{\textbf{[Pending: #1]}}
 \title{Multi-Source Flight Delay and Cancellation Prediction Using Machine Learning}
 \author{\IEEEauthorblockN{Do\u{g}ukan Ogan and O\u{g}uz Arda Orhan}
-\IEEEauthorblockA{CENG 480, \c{C}ankaya University}}
+\IEEEauthorblockA{Department of Computer Engineering, \c{C}ankaya University\\
+CENG 407--408 Senior Capstone Project (CENG 480), Fall 2026/2027}}
 \begin{document}
 \maketitle
 \begin{abstract}
-We investigate flight disruption prediction at a fixed lead time of 60 minutes using scheduled U.S. domestic flight records, airport weather observations, and recent operations. The tasks are cancellation, departure delay of at least 15 minutes conditional on operation, and nonnegative departure delay minutes conditional on operation. A three-million-flight sample spanning January 2019--August 2023 supports chronological model fitting in 2019--2021 and validation in 2022. On matched July--December 2022 validation flights, LightGBM cancellation average precision increased from 0.0328 (schedule) to 0.1268 (weather) and 0.3695 (weather and sample-based operations). Corresponding conditional delay-classification scores were 0.3481, 0.3963, and 0.4586. Squared-error regressors underperformed a constant median on mean absolute error, motivating absolute-error fitting. Candidate manifests document calibration, thresholds and selected models pending review. A historical replay dashboard with native TreeSHAP illustrates inference. The January--August 2023 final evaluation is reserved for the approved freeze; final performance remains pending.
+We predict, 60 minutes before scheduled departure, whether a U.S. domestic flight will be canceled, whether an operated flight will leave at least 15 minutes late, and how many minutes late it will leave. The study flights are a three-million-row sample of Bureau of Transportation Statistics records from January 2019 to August 2023. We compare constant and linear baselines with CatBoost, LightGBM and XGBoost on nested feature sets: schedule only, added airport weather, added calendar, traffic and recent-outcome statistics from all 29.4 million reported flights, and added state of the same aircraft's previous flight. Models were fit on 2019--2021, tuned and calibrated on 2022, frozen, and tested on January--August 2023, where the three boosted families performed alike. Cancellation average precision rose from 0.021 with the schedule to 0.096 with weather and 0.302 with operations. For delays of 15 minutes or more it rose from 0.367 to 0.421, 0.488 and, with the previous flight, 0.726, while the mean absolute error of delay minutes fell from 17.27 to 13.21. Information about recent operations, above all the inbound aircraft, adds far more than weather. The previous-flight result is somewhat optimistic because the records name the aircraft that actually flew.
 \end{abstract}
 \begin{IEEEkeywords}
-flight cancellation, departure delay, point-in-time features, gradient boosting, calibration, SHAP
+flight cancellation, departure delay, point-in-time features, delay propagation, gradient boosting, calibration, SHAP
 \end{IEEEkeywords}
 \input{sections/introduction}
 \input{sections/data}
 \input{sections/methods}
 \input{sections/results}
 \input{sections/system}
+\input{sections/deviations}
 \input{sections/conclusion}
 \bibliographystyle{IEEEtran}
 \bibliography{references}

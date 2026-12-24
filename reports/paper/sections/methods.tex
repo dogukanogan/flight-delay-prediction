@@ -10,12 +10,22 @@ $C$ denotes recorded cancellation and $D$ signed departure delay in minutes. Can
 \section{Baseline and Boosted-Tree Models}
 Classifiers use constant training prevalence (majority class for hard decisions) and L2 logistic regression with $C=1$. Regressors use the training median and ordinary least squares clipped to zero. Linear preprocessing is fit on training rows, one-hot encodes carrier, airports and HHMM with unseen categories ignored, and median-imputes and scales numeric columns. Inputs with no finite training values are omitted and recorded.
 
-CatBoost, XGBoost and LightGBM fit the same eligible rows and feature sets. Their encoder learns category levels on fitting rows, converts HHMM into minutes after midnight, preserves numeric missingness, and maps unseen categories to missing or CatBoost's reserved level. Classification uses log loss. Initial regression used squared loss; absolute-error fits were added to align training with MAE. Predictions are clipped at zero.
+CatBoost, XGBoost and LightGBM fit the same eligible rows and feature sets. Their encoder learns category levels on fitting rows, converts HHMM into minutes after midnight, preserves numeric missingness, and maps unseen categories to missing or CatBoost's reserved level. Classification uses log loss. Initial regression used squared loss; absolute-error fits were added to align training with MAE. Predictions are clipped at zero. Set D models are fit on the linked flights of 2019--2021.
 
 Natural prevalence is retained without class weights or class-rebalancing sampling. Rare cancellation is addressed through average precision (AP), probability calibration and validation-only threshold selection.
 
+\subsection{Preprocessing and leakage}
+Boosted trees receive missing values as they are, with no imputation or scaling. The linear baselines one-hot encode categories and median-impute and standardize numeric columns. Every encoder, imputer, scaler, category level, shrinkage prior and model is fit on 2019--2021 rows only; 2022 is used for choosing settings, calibration and thresholds, and 2023 is used only for testing. No input is computed from information after the cutoff.
+
+\subsection{Why these methods}
+All three boosted families handle high-cardinality categories, missing values and nonlinear interactions on millions of rows. Comparing them shows whether results depend on the algorithm; logistic and linear regression show what a linear model reaches with the schedule. Losses are log loss (logistic regression and boosted classifiers), squared error (linear regression) and absolute error (boosted regressors). Logistic regression uses the L-BFGS solver with at most 300 iterations; the boosted models add trees by gradient boosting at the tuned learning rate.
+
+\subsection{Tools and libraries}
+Python 3.14, pandas 3.1.2, NumPy 2.5.5, PyArrow 27.0.0, scikit-learn 1.10.0, CatBoost 1.2.10, LightGBM 4.7.0, XGBoost 3.4.1, Optuna 5.1.0, Matplotlib 3.11.2 and joblib 1.6.0 \cite{sklearn,pandas,numpy,arrow,matplotlib}; the dashboard uses Streamlit 1.69. Exact pins are in \texttt{requirements.txt}.
+
 \section{Hyperparameter Optimization}
-Optuna \cite{optuna2019} uses Tree-structured Parzen Estimator (TPE) sampling with 12 trials per family and task, at most 300,000 randomly sampled eligible training rows, and seed 42 for sampling, fitting and tuning. The search varies learning rate (0.03--0.3), number of rounds (100--400), L2 penalty and family-specific tree complexity. CatBoost varies depth, XGBoost depth and minimum child weight, and LightGBM leaf count and minimum leaf samples. AP (maximize) and MAE (minimize) on January--June 2022 determine settings. The winner is refit on all eligible 2019--2021 rows.
+Optuna \cite{optuna2019} uses Tree-structured Parzen Estimator (TPE) sampling with 12 trials per family and task, at most 300,000 randomly sampled eligible training rows, and seed 42 for sampling, fitting and tuning. The search varies learning rate (0.03--0.3), number of rounds (100--400), L2 penalty and family-specific tree complexity. CatBoost varies depth, XGBoost depth and minimum child weight, and LightGBM leaf count and minimum leaf samples. AP (maximize) and MAE (minimize) on January--June 2022 determine settings. Every family's best setting is refit on all eligible 2019--2021 rows; Table~\ref{tab:params} lists them.
+\input{tables/param_tables}
 
 \section{Experimental Protocol}
 \begin{table}[ht]
@@ -29,14 +39,19 @@ Window & Role\\\midrule
 Jan--Jun 2022 & Select hyperparameters and family\\
 Jul--Sep 2022 & Fit probability calibrator\\
 Oct--Dec 2022 & Choose raw/calibrated scores and thresholds\\
-Jan--Aug 2023 & Reserved final evaluation after sign-off\\
+Jan--Aug 2023 & Final evaluation, scored once\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Raw-score ablations evaluate July--December 2022 after January--June selection. Later calibrated results use these months for calibration and threshold decisions, so they are development metrics. Methods use identical eligible flight IDs per task. Matched differences use a 95\% paired bootstrap of whole origin-local service days (100 resamples, seed 42 for documented A--B comparison), accounting for within-day dependence.
+Raw-score ablations evaluate July--December 2022 after January--June selection. Later calibrated results use these months for calibration and threshold decisions, so 2022 figures are development metrics and only 2023 figures are results. Methods use identical eligible flight IDs per task. Matched differences use a 95\% paired bootstrap of whole origin-local service days (100 resamples, seed 42), accounting for within-day dependence.
 
-The candidate manifests under \texttt{frozen/} record dataset hashes, fitting commit, feature order, preprocessing, family, hyperparameters, seed, model checksums, validation counts, calibration, thresholds and slices. Set C selects CatBoost for both classifiers and absolute-error LightGBM for regression. A and B have their own selected models. All three manifests have status \texttt{pending\_review}, empty sign-offs and holdout usage false. The code verifies sign-offs and artifact/input correspondence before official scoring.
+The manifests under \texttt{frozen/} record dataset hashes, fitting commit, feature order, preprocessing, family, hyperparameters, seed, model checksums, validation counts, calibration, thresholds and slices. Both authors signed them before the holdout was read, and the scorer refuses unsigned manifests or data built differently from the freeze.
+
+\input{tables/family_tables}
+
+\subsection{A change made before scoring}
+The first frozen design computed Set C from the sample and excluded Set D. A pilot (fit on 2021, evaluated on 2022) then showed large gains from the full history and the previous flight. We amended the success criteria, rebuilt Set C, added Set D, retrained and froze again. No 2023 score had been computed at any point before the second freeze. Sets A and B were unchanged.
 
 \section{Probability Calibration and Threshold Selection}
-Per selected classifier, a sigmoid is fit on log-odds of raw probabilities on July--September 2022; each class must contain at least 50 examples. October--December chooses raw or calibrated scores by lower Brier score, then a threshold maximizing F1, breaking ties toward the higher threshold. If either class is absent, threshold 0.5 is used. Identical scores share a decision. Candidate Set C thresholds are 0.3147 and 0.2232, respectively. Both choose calibrated output; raw/calibrated Brier scores on the threshold window are 0.016715/0.016704 and 0.140852/0.140693. The policy is tied to its estimator and awaits review.
+Per selected classifier, a sigmoid is fit on the log-odds of raw probabilities on July--September 2022; each class must contain at least 50 examples. October--December chooses raw or calibrated scores by lower Brier score, then a threshold maximizing F1, breaking ties toward the higher threshold. If either class is absent, threshold 0.5 is used. The routed Set D system applies the Set D threshold to linked flights and the Set C threshold to the others. Table~\ref{tab:frozen} lists every frozen choice.
