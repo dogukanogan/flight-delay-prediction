@@ -4,7 +4,8 @@
     python reports/presentation/build_slides.py --artifacts artifacts
 
 Metrics come from reports/holdout-2023/*.json. SHAP bars come from the final_shap
-output under --artifacts. Counts and timings that have no result file are copied
+output and the learning curves from the reporting.learning output, both
+under --artifacts. Counts and timings that have no result file are copied
 from the report (reports/paper) and marked "report" below.
 """
 
@@ -16,7 +17,7 @@ import pandas as pd
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
-from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
+from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
@@ -111,6 +112,38 @@ def bars(slide, x, y, w, h, categories, values, title, colors=None, horizontal=F
         point = series.points[index]
         point.format.fill.solid()
         point.format.fill.fore_color.rgb = color
+
+
+def lines(slide, x, y, w, h, series, title, number_format):
+    data = CategoryChartData()
+    data.categories = ["10%", "25%", "50%", "100%"]
+    for name, values in series:
+        data.add_series(f"Set {name}", values)
+    chart = slide.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Inches(x), Inches(y), Inches(w), Inches(h), data).chart
+    chart.has_title = True
+    chart.chart_title.text_frame.text = title
+    run = chart.chart_title.text_frame.paragraphs[0].runs[0]
+    run.font.size, run.font.bold, run.font.color.rgb = Pt(14), True, INK
+    chart.font.size, chart.font.color.rgb = Pt(12), INK
+    chart.has_legend, chart.legend.include_in_layout = True, False
+    chart.legend.position = XL_LEGEND_POSITION.BOTTOM
+    chart.value_axis.minimum_scale = 0
+    chart.value_axis.maximum_scale = max(max(v) for _, v in series) * 1.25
+    chart.value_axis.has_major_gridlines = False
+    chart.value_axis.visible = False
+    for index, ((name, values), item) in enumerate(zip(series, chart.plots[0].series)):
+        color = {"C": TEAL, "D": ORANGE}[name]
+        item.smooth = False
+        item.format.line.color.rgb = color
+        item.marker.format.fill.solid()
+        item.marker.format.fill.fore_color.rgb = color
+        item.marker.format.line.color.rgb = color
+        for point in (0, 3):
+            label = item.points[point].data_label
+            label.has_text_frame = True
+            label.text_frame.text = format(values[point], ".3f" if number_format == "0.000" else ".2f")
+            label.position = XL_LABEL_POSITION.BELOW if len(series) > 1 and index == 0 else XL_LABEL_POSITION.ABOVE
+            label.text_frame.paragraphs[0].runs[0].font.size = Pt(12)
 
 
 def page(deck, title, note):
@@ -329,7 +362,23 @@ def build(artifacts):
     text(s, 0.6, 6.05, 12.1, 0.8, "Weather helps. Recent operations triple cancellation AP over weather. The inbound "
          "aircraft adds more delay AP (+0.237) than all earlier steps together.", 18, NAVY, True)
 
-    # 11 (report: inbound-state table)
+    # 11
+    curves = json.loads((artifacts / "development-17" / "learning-curves" / "learning_curves.json").read_text())
+    s = page(deck, "More of the same data barely helps",
+             "Learning curves on Jul–Dec 2022, raw scores. One random sample per size, so no intervals. "
+             "These curves chose nothing.")
+    for i, (task, title, fmt) in enumerate((("cancellation", "Cancellation AP ↑", "0.000"),
+                                            ("delay_15", "Delay ≥15 AP ↑", "0.000"),
+                                            ("delay_minutes", "Delay MAE, minutes ↓", "0.00"))):
+        lines(s, 0.6 + i * 4.1, 1.3, 3.95, 4.1,
+              [(e["feature_set"], [p["score"] for p in e["points"]]) for e in curves["series"] if e["task"] == task],
+              title, fmt)
+    text(s, 0.6, 5.55, 12.1, 0.35, "Share of 2019–2021 training flights: 10%, 25%, 50%, 100% · "
+         "C: recent operations · D: + previous flight (linked flights only)", 15, GREY)
+    text(s, 0.6, 6.05, 12.1, 0.8, "Ten times more flights changes very little. To do better, the models need new "
+         "information, not more rows.", 18, NAVY, True)
+
+    # 12 (report: inbound-state table)
     s = page(deck, "Where the models are right and wrong",
              "Cancellation: half of alarms are correct but three in four cancellations are missed.")
     for x, title, entry in ((0.6, "Cancellation, Set C", at(cancel, "C")), (6.8, "Delay ≥ 15, Set D", at(late, "D"))):
@@ -350,7 +399,7 @@ def build(artifacts):
     text(s, 0.6, 6.45, 12.1, 0.4, "Delays that start at the gate (crew, fault, flow control) are not in the inputs.",
          16, ORANGE, True)
 
-    # 12 (report: dashboard timing table)
+    # 13 (report: dashboard timing table)
     s = page(deck, "Why it predicts what it predicts",
              "Mean absolute SHAP on 128 flights of 2023 per panel. Associations, not causes. Then run the demo.")
     shap = (("global_C_cancellation", "Cancellation (Set C)",
@@ -373,7 +422,7 @@ def build(artifacts):
     text(s, 0.6, 5.9, 12.1, 0.8, "A limit: two flights with recorded delays of about 2,900 minutes were both "
          "predicted at 0 minutes.", 17, ORANGE, True)
 
-    # 13
+    # 14
     s = page(deck, "Risks that happened, and limitations",
              "Each risk was named in the proposal; show the response, not just the problem.")
     table(s, 0.6, 1.4, (3.0, 9.1), [
@@ -388,7 +437,7 @@ def build(artifacts):
         "Severe delays are badly underpredicted; delay estimates apply only to operated flights",
         "Release times of records are approximated; no study with human users"], ORANGE)
 
-    # 14
+    # 15
     s = dark(deck, "Close with the takeaway, then invite questions.")
     text(s, 0.9, 0.7, 11.5, 0.8, "Conclusion", 36, WHITE, True, font="Cambria")
     for i, (value, label) in enumerate((
@@ -406,7 +455,7 @@ def build(artifacts):
         "quantile models for the tail",
         "Code: github.com/dogukanogan/flight-delay-prediction"], 20, WHITE, space=16)
     text(s, 0.9, 6.5, 6, 0.5, "Questions?", 28, WHITE, True, font="Cambria")
-    text(s, 12.3, 7.05, 0.6, 0.25, "14", 12, WHITE, align=PP_ALIGN.RIGHT)
+    text(s, 12.3, 7.05, 0.6, 0.25, str(len(deck.slides)), 12, WHITE, align=PP_ALIGN.RIGHT)
     return deck
 
 
