@@ -3,6 +3,7 @@
 \centering\small
 \caption{Classifiers on the January--August 2023 holdout. Precision, recall and F1 use each model's frozen threshold; baselines use 0.5.}
 \label{tab:holdout_class}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrrrrrr}
 \toprule
 Method & AP & AUC & Precision & Recall & F1 & Brier & ECE\\
@@ -29,6 +30,7 @@ Set D & 0.726 & 0.846 & 0.669 & 0.616 & 0.642 & 0.1098 & 0.0130\\
 \centering\small
 \caption{Delay minutes on the 2023 holdout, $n=455,675$.}
 \label{tab:holdout_reg}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrr}
 \toprule
 Method & MAE & RMSE & $R^2$\\
@@ -47,6 +49,7 @@ Set D & 13.21 & 54.31 & 0.111\\
 \centering\small
 \caption{Ablation differences with 95\% paired service-day bootstrap intervals (100 resamples).}
 \label{tab:differences}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lllrr}
 \toprule
 Task & Metric & Pair & Difference & Interval\\
@@ -67,6 +70,7 @@ Delay minutes & MAE & D$-$C & -3.42 & [-3.57, -3.22]\\
 \centering\small
 \caption{Frozen choices, fixed before the holdout was read.}
 \label{tab:frozen}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lllll}
 \toprule
 Set & Task & Family & Scores & Threshold\\
@@ -90,6 +94,7 @@ D & Delay minutes & LightGBM & -- & --\\
 \centering\small
 \caption{Holdout confusion counts at the frozen thresholds.}
 \label{tab:confusion}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{llrrrr}
 \toprule
 Task & Set & TN & FP & FN & TP\\
@@ -105,6 +110,7 @@ Delay $\geq15$ & D & 320,068 & 31,651 & 39,904 & 64,052\\
 \centering\small
 \caption{Holdout regression error by observed delay (minutes). Residual is predicted minus actual.}
 \label{tab:severity}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrrrr}
 \toprule
 Actual & $n$ & C MAE & C res. & D MAE & D res.\\
@@ -121,6 +127,7 @@ $d\geq60$ & 36,353 & 139.1 & -139.1 & 109.7 & -107.0\\
 \centering\small
 \caption{Holdout results by season: AP for classification, MAE (min) for delay minutes.}
 \label{tab:season}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrrrr}
 \toprule
 Months & Cancel C & Delay C & Delay D & MAE C & MAE D\\

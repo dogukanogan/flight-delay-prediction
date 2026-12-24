@@ -1,0 +1,45 @@
+\section{Plan, Deviations and Realized Risks}
+\subsection{Minimum work}
+The proposal set four items of minimum work. Table~\ref{tab:minimum} records their state.
+\begin{table}[tb]
+\centering\small
+\caption{Minimum work stated in the proposal}
+\label{tab:minimum}
+\begin{tabular}{p{0.44\columnwidth}p{0.46\columnwidth}}
+\toprule
+Item & State\\\midrule
+Literature, data, targets, availability rules, join keys & Done.\\
+Cleaning, UTC alignment and feature pipeline; assess FAA and aircraft sources & Done; FAA and registry data assessed and left out.\\
+Baselines and at least two boosted approaches, ablation, chronological tuning & Done with three boosted families.\\
+2023 evaluation, error patterns, SHAP, code, instructions, results, demonstration & Evaluation and code done. SHAP and demonstration on the frozen models pending.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Deviations from the proposal}
+\emph{Set D.} The proposal described D as FAA or aircraft attributes ``where available'' and listed previous-leg information among the features. We defined D as the previous leg of the same tail. Aircraft age and type were not used, because a registry snapshot can describe a later state of an aircraft, and ASPM and OPSNET traffic measures were replaced by counts computed from BTS records.
+
+\emph{Tools.} The pipeline uses pandas and PyArrow on monthly Parquet partitions; DuckDB and Polars were not needed. Holiday rules are implemented directly. MLflow, listed as optional, was replaced by hashed JSON manifests, and native tree contributions replace the SHAP library. Seaborn and Jupyter notebooks are not part of the delivered workflow.
+
+\emph{Modeling.} Class weighting was listed ``as appropriate'' and was not applied, to keep probabilities at natural prevalence. Tuning used at most 300,000 rows, as the proposal allowed. Absolute-error regression was added when squared error failed against the median.
+
+\emph{Testing.} The prototype was checked by automated tests and a scripted walkthrough. No study with human users was run, and latency was measured on synthetic models only.
+
+\subsection{Risks that materialized}
+Table~\ref{tab:risks} gives each risk the proposal named, its outcome and the response.
+\begin{table}[tb]
+\centering\small
+\caption{Risks named in the proposal and what happened}
+\label{tab:risks}
+\begin{tabular}{p{0.28\columnwidth}p{0.62\columnwidth}}
+\toprule
+Risk & Outcome and response\\\midrule
+FAA and aircraft coverage & Historically valid matches were not established; both sources were omitted, as planned.\\
+Sample too thin & Realized for rolling features and tail numbers. The full BTS records were staged, the planned fallback.\\
+Missing or late weather & Small: 100 operated holdout flights lack weather at either end. Set A remains the fallback in inference.\\
+Leakage & Two sources were found during the pilot, broken aircraft chains and missing tails of canceled flights, and closed by the Set D routing rule.\\
+Class imbalance & Cancellations stayed hard: recall 0.24 at the chosen threshold.\\
+Distribution shift & Cancellation prevalence fell from 2.7\% in 2022 to 1.7\% in 2023.\\
+\bottomrule
+\end{tabular}
+\end{table}

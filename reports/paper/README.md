@@ -15,7 +15,7 @@ From the repository root:
 
     latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
-The committed `main.pdf` is the earlier draft until it is rebuilt.
+Rebuild and commit `main.pdf` after changing the text.
 
 ## Open items
 

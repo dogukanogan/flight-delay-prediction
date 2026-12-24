@@ -17,6 +17,7 @@ METHODS = {"prevalence": "Prevalence", "median": "Median", "logistic": "Logistic
 def table(caption, label, columns, header, rows, wide=False):
     env = "table*" if wide else "table"
     body = [rf"\begin{{{env}}}[tb]", r"\centering\small", rf"\caption{{{caption}}}", rf"\label{{{label}}}",
+            r"\setlength{\tabcolsep}{4pt}",
             rf"\begin{{tabular}}{{{columns}}}", r"\toprule", header + r"\\", r"\midrule"]
     for row in rows:
         body.append(r"\midrule" if row is None else " & ".join(map(str, row)) + r"\\")
