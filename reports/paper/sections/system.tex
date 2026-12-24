@@ -3,9 +3,18 @@ The implementation uses native TreeSHAP (CatBoost ShapValues, XGBoost exact cont
 \begin{equation}
 f(x)=\phi_0+\sum_j\phi_j.
 \end{equation}
-Binary classifier contributions reconstruct positive-class log-odds before calibration; regression contributions reconstruct unclipped minutes. Native path-based reference statistics come from fitted trees. Additivity and finiteness are tested (absolute tolerance $2\times10^{-4}$, relative $2\times10^{-5}$). Global mean absolute SHAP and signed distribution summaries use a seeded sample of 128 eligible primary-path validation flights per task by default. Local cases select ordinary, severe, canceled, mispredicted and weather-missing flights, explaining cancellation for canceled flights and the actual Set A model on fallback. All nine family/task combinations have synthetic tests. Correlated features can redistribute attributions. SHAP describes model behavior and cannot establish causality.
+Binary classifier contributions reconstruct positive-class log-odds before calibration; regression contributions reconstruct unclipped minutes. Native path-based reference statistics come from fitted trees. Additivity and finiteness are tested (absolute tolerance $2\times10^{-4}$, relative $2\times10^{-5}$). Global mean absolute SHAP uses a seeded sample of 128 flights per task and route. Local cases select ordinary, severe, canceled, mispredicted and weather-missing flights, explaining cancellation for canceled flights and the actual Set A model on fallback. All nine family/task combinations have synthetic tests. Correlated features can redistribute attributions. SHAP describes model behavior and cannot establish causality.
 
-Existing synthetic diagnostic and SHAP outputs are explicitly labeled, with sample identifiers, source model versions, expected values and contributions in metadata. \pending{global importance and local explanations for the frozen Set C and Set D models}.
+Figure~\ref{fig:shap} summarizes the frozen models on 128 flights of 2023 per panel, drawn with a fixed seed from flights with weather; the delay panels use linked flights. Cancellation risk rests mostly on the recent cancellation rates of the carrier, the route and the origin. For the Set D delay models the previous departure delay of the aircraft comes first, followed by the scheduled turnaround and, depending on the task, its arrival delay or how overdue it is. On unlinked flights the Set C delay probability relies on departure time and on the recent delay rates of carrier, route and origin.
+
+\begin{figure}[tb]
+\centering\includegraphics[width=\columnwidth]{figures/holdout_shap.pdf}
+\caption{Mean absolute SHAP contribution of the six strongest inputs, frozen models, 2023.}
+\label{fig:shap}
+\end{figure}
+
+Local examples show both use and limits. For a canceled Salt Lake City to Denver flight on 1 January 2023, the route and carrier cancellation rates and the visibility at the origin raise the score, to a probability of 0.07. Two flights with recorded departure delays of about 2{,}900 minutes are both predicted at zero minutes: the inputs do not anticipate a delay of two days.
+
 \section{System Architecture and Inference}
 The Python package exposes ingestion, schedule construction, labels, Set B/C joins, baseline/boosted fitting, comparisons, freeze, gated evaluation, and staging of the full BTS history. Arrow/Parquet supports partitioned lookup. Fitted estimators and encoders are bundled with joblib. Version checks, independently trusted manifest SHA-256 pins and file checksums precede deserialization. Inference validates the normalized flight ID, schedule, cutoff and same-flight weather/context. It rejects outcome or unknown columns and invalid numeric values, then applies saved calibration, thresholds and nonnegative clipping. If either weather end is missing or expired, a compatible Set A service supplies its own predictions, calibrators and thresholds. A second service adds the Set D delay models on top: it uses them when the previous flight is linked and otherwise returns the Set C prediction. Replay routing is distinct from scoring the matched holdout archives with missing-value features.
 
@@ -30,25 +39,24 @@ Separate label lookup $\rightarrow$ optional outcome
 \section{Streamlit Demonstration and System Testing}
 The dashboard supports stable flight ID and date/carrier/flight-number/airport filters with bounded partition reads, UTC and origin-local clocks, observation times, model provenance, calibration and conditional forecasts. Its outcome toggle reads labels separately after scoring. The shared explanation service provides local values on demand with a model-specific scale.
 
-The replay application shows signed local contributions, caches them, and reports errors without a forecast. Its synthetic cases use three LightGBM estimators per bundle and exercise ordinary, delayed, canceled and missing-weather flights, prediction parity and outcome separation. Controlled fixtures verify that a 121-minute-old observation stays on Set B with a warning and a 361-minute-old observation falls back to Set A. Invalid identifiers, future observations, outcome-derived fields and incompatible artifacts raise errors. The dashboard does not yet display Set D predictions.
+The replay application shows signed local contributions, caches them, and reports errors without a forecast. Its synthetic test cases use three LightGBM estimators per bundle and exercise ordinary, delayed, canceled and missing-weather flights, prediction parity and outcome separation. Controlled fixtures verify that a 121-minute-old observation stays on Set B with a warning and a 361-minute-old observation falls back to Set A. Invalid identifiers, future observations, outcome-derived fields and incompatible artifacts raise errors. 
 
 \begin{table}[ht]
 \centering\small
-\caption{Replay median latencies on synthetic bundles (ms)}
+\caption{Dashboard timing with the frozen models (median ms)}
 \label{tab:latency}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrr}
+\begin{tabular}{lr}
 \toprule
-Case & Predict & Cancel SHAP & Delay SHAP & Min SHAP\\
+Operation & Time\\
 \midrule
-Ordinary & 20.2 & 22.5 & 23.7 & 22.2\\
-Delayed & 19.9 & 25.0 & 23.3 & 22.2\\
-Canceled & 19.8 & 22.1 & 22.2 & 22.1\\
-Fallback & 7.0 & 8.2 & 8.1 & 8.1\\
+Load the Set A, C and D models (once) & 129\\
+Read the inputs of one flight & 15\\
+Predict all three tasks & 32\\
+Explain one task with SHAP & 35\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:latency} records 20 warm prediction calls per case and 10 uncached local explanation calls per task and case (80 predictions, 120 explanations), macOS 27.3 arm64, CPython 3.14.0, Streamlit 1.69, LightGBM 4.7. Both model bundles loaded in a fresh process after initial imports (five repetitions, median 69.8 ms, range 69.3--99.1 ms). Timing excludes retrieval and rendering. The development record also documents a Safari walkthrough verifying all three explanation scales and Set A fallback; clipping of table columns was observed and corrected. This was an agent-operated check, with no human-participant study.
+The dashboard runs the frozen models, adds the Set D delay models when the previous leg is linked and falls back to Set A without weather. Six flights of July 2022 cover an ordinary, a severely delayed, a canceled and an unlinked case, missing weather and stale weather. On all six the values shown equal the service output, and a malformed identifier is rejected. Table~\ref{tab:latency} gives medians over 18 calls on macOS 27.3 arm64, CPython 3.14.5 and two threads; browser drawing time is not included. These were automated checks, with no human-participant study.
 
-The repository has 111 automated tests covering temporal rules, labels, the previous-flight link, artifact integrity, offline parity, fallback, SHAP reconstruction and replay; five that need the dashboard packages are skipped where those are not installed. On 40 flights from 2022, the service reproduced the offline scores of the frozen Set C and Set D models exactly. \pending{dashboard with the frozen Set C and Set D models and measured latency}. Code and commands are at \url{https://github.com/dogukanogan/flight-delay-prediction}.
+The repository has 117 automated tests covering temporal rules, labels, the previous-flight link, artifact integrity, offline parity, fallback, SHAP reconstruction and replay; those that need the dashboard packages or local model files are skipped where these are absent. On all of 2022, the frozen Set A to D models loaded for inference reproduced 7{,}347{,}586 offline scores exactly. Code and commands are at \url{https://github.com/dogukanogan/flight-delay-prediction}.

@@ -1,6 +1,6 @@
 # IEEE report draft
 
-Issue #15. The source is IEEEtran conference format (two columns), pending confirmation of instructor requirements. The separate official proposal and instructor-specific templates were not found in the available checkout or relevant local files; the project blueprint, overview, written specifications and Issue #15 request were used. The document uses aggregate 2022 evidence and explicit pending-final fields.
+Issue #15. The source is IEEEtran conference format (two columns), pending confirmation of instructor requirements. The separate official proposal and instructor-specific templates were not found in the available checkout or relevant local files; the project blueprint, overview, written specifications and Issue #15 request were used.
 
 ## Build
 
@@ -8,7 +8,9 @@ From the repository root:
 
     python reports/paper/score_families.py --artifacts artifacts --processed data/processed
     python reports/paper/generate_tables.py
+    python -m flight_delay_prediction.reporting.final_shap artifacts/shap-2023 --size 128
     python reports/paper/generate_figures.py --artifacts artifacts --processed data/processed
+    python -m flight_delay_prediction.reporting.replay_check artifacts/demo-report --ui  # dashboard environment, see docs/REPLAY.md
     cd reports/paper
     tectonic main.tex
 
@@ -17,10 +19,6 @@ From the repository root:
     latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
 Rebuild and commit `main.pdf` after changing the text.
-
-## Open items
-
-Marked in the text with `[Pending: ...]`: SHAP on the frozen Set C and Set D models, and the dashboard with those models. Confirm the instructor's page limit, template and author formatting.
 
 ## Bibliography verification
 
@@ -38,10 +36,3 @@ Cross-checked paper titles, publication venue/year and authors against the follo
 - [BTS Reporting Carrier On-Time Performance fields](https://www.transtats.bts.gov/Fields.asp?gnoyr_VQ=FGJ).
 - [Arimancy dataset](https://huggingface.co/datasets/Arimancy/bts-flights-weather), [license and source credits](https://huggingface.co/datasets/Arimancy/bts-flights-weather/blob/main/LICENSE.txt), [NOAA ISD](https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database), [OPM holidays](https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/).
 - [FAA ASPM](https://www.aspm.faa.gov/), [OPSNET](https://www.aspm.faa.gov/opsnet/sys/main.asp), [aircraft registry download](https://www.faa.gov/licenses_certificates/aircraft_certification/aircraft_registry/releasable_aircraft_download/index.cfm). These are cited as optional sources only.
-
-## Remaining before final report
-
-1. Confirm original proposal, instructor template, title and author/affiliation formatting. Doğukan reviews the data and processing sections.
-2. Close the freeze review; obtain matching final model/score archives and approved one-time evaluation. Replace the prominent pending fields and synchronize abstract, tables, figures, limitations, and conclusions.
-3. Use the real diagnostic and SHAP CLI outputs and verified subgroup/uncertainty tables. Remeasure inference, explanation and frozen replay.
-4. Align the editable slide outline in ../presentation/OUTLINE.md with the final results and delivery guidelines. The expanded checklist is ../../docs/PROPOSAL_TRACEABILITY.md.
