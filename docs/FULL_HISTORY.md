@@ -56,7 +56,7 @@ The rule matters for leakage. In 2022 the unlinked chains (a few percent) were d
 | C v2 | `frozen/freeze_manifest.json` | all three |
 | D | `frozen/freeze_manifest_set_d.json` | delay_15, delay_minutes |
 
-All four are `pending_review` until both teammates sign. Only then build 2023 with `--include-holdout` and score:
+All four are signed and `frozen`. The 2023 history was then built with `--include-holdout` and scored once with:
 
 ```bash
 python -m flight_delay_prediction score-holdout \
@@ -90,4 +90,4 @@ service = PreviousLegService(set_c_service, set_d_manifest, trusted_manifest_sha
 service.predict(schedule, weather=weather, context=context, prior=store.prior_leg(flight_id))
 ```
 
-`ReplayStore(..., set_d=directory)` reads the prior-leg row. The Streamlit app and SHAP explanations do not use Set D yet.
+`ReplayStore(..., set_d=directory)` reads the prior-leg row. The Streamlit app and the SHAP explanations use Set D for linked flights.

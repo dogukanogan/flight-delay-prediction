@@ -8,7 +8,7 @@ Scored once on 23 December 2026, January to August 2023, under the four signed m
 | --- | --- | --- | --- | --- |
 | Prevalence / median | 0.017 | 0.228 | 0.000 | 17.37 |
 | Logistic / linear (schedule) | 0.020 | 0.348 | 0.000 | 21.08 |
-| A: schedule | 0.021 | 0.367 | 0.433 | 17.28 |
+| A: schedule | 0.021 | 0.367 | 0.433 | 17.27 |
 | B: A + weather | 0.096 | 0.421 | 0.454 | 17.21 |
 | C v2: B + operations | 0.302 | 0.488 | 0.489 | 16.63 |
 | D: C + previous leg | not used | 0.726 | 0.642 | 13.21 |

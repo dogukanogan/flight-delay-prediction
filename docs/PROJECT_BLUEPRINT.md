@@ -1,5 +1,7 @@
 # Flight Delay Prediction Project Plan
 
+> **Historical working note.** Written during the project; it does not describe the final state. See the [README](../README.md).
+
 CENG 480 project by Doğukan Ogan and Oğuz Arda Orhan. Status verified on **December 15, 2026**. Repository [dogukanogan/flight-delay-prediction](https://github.com/dogukanogan/flight-delay-prediction).
 
 This is the shared implementation plan and handoff for anyone continuing the project. Read the current state and the next task first. The later sections specify the data contract, experiments, delivery order, and acceptance criteria.

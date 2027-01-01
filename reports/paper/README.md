@@ -1,6 +1,7 @@
-# IEEE report draft
+# Technical report
 
-Issue #15. The source is IEEEtran conference format (two columns), pending confirmation of instructor requirements. The separate official proposal and instructor-specific templates were not found in the available checkout or relevant local files; the project blueprint, overview, written specifications and Issue #15 request were used.
+IEEEtran conference format (two columns). `main.pdf` is the built report. The
+full data and training steps are in the [repository README](../../README.md).
 
 ## Build
 
