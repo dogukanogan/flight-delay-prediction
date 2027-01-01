@@ -1,8 +1,10 @@
 # Holdout Scoring
 
-> Since 23 December 2026 the scored models are Set A, B, C v2 and D. Use the command in [`FULL_HISTORY.md`](FULL_HISTORY.md); the steps and checks below still apply.
+**Status: the 2023 holdout was scored once, on frozen and signed models.** Results are in
+[`HOLDOUT_RESULTS.md`](HOLDOUT_RESULTS.md). The final models are Set A, B, C v2 and D; the command used
+for them is in [`FULL_HISTORY.md`](FULL_HISTORY.md) and the [README](../README.md#5-train-freeze-and-score).
 
-`score-holdout` scores the frozen Set A, B, and C models once on January–August 2023 and computes what the [success criteria](SUCCESS_CRITERIA.md) ask for. **The 2023 holdout has not been scored yet.**
+The rest of this page describes the scorer as first written for Set A, B and C. Its checks still apply.
 
 ## Rehearsal on 2022
 

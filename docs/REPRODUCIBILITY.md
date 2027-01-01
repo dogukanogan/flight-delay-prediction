@@ -1,6 +1,7 @@
 # Reproducing the flight delay experiments
 
-Start with the [README environment and smoke test](../README.md#reproduce-a-small-run).
+The commands for the final models are in the [README](../README.md). This page keeps the input
+checksums and the notes from the first (Set A to C) build. Start with the [README install steps](../README.md#1-install).
 Use the same shell at the repository root for the blocks below. Record
 `git rev-parse HEAD`, `python --version` and `python -m pip freeze` with your results.
 Use a clean checkout for a freeze. All output directories must be new.

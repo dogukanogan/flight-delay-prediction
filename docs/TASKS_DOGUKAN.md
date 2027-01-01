@@ -1,5 +1,7 @@
 # Doğukan Ogan Work Plan
 
+> **Historical working note.** Written during the project; it does not describe the final state. See the [README](../README.md).
+
 Updated December 21, 2026. This replaces the earlier six-week plan.
 
 You own the **critical path**: the remaining features, the experiment freeze, and the one-time holdout scoring. Nothing on your list waits for Oğuz except a short sign-off on the freeze. Oğuz builds the inference service, demo, figures, and report draft in parallel on the existing Set B run ([his plan](TASKS_OGUZ.md)). The shared picture is in the [project overview](PROJECT_OVERVIEW.md).

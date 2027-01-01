@@ -1,5 +1,7 @@
 # Frozen technical handoff
 
+> **Historical working note.** Written during the project; it does not describe the final state. See the [README](../README.md).
+
 Doğukan owns final report and slide integration. The IEEE report must be **8–12
 pages excluding references and appendices**. Use the January–August 2023 archive and the reviewed code from PRs #33, #34
 and #36. PR #36 is on `main` at merge `104aa71`. The Issue #17 follow-up

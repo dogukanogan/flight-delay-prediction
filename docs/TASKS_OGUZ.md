@@ -1,5 +1,7 @@
 # Oğuz Arda Orhan Work Plan
 
+> **Historical working note.** Written during the project; it does not describe the final state. See the [README](../README.md).
+
 Updated December 21, 2026. This replaces the earlier six-week plan.
 
 You own the **delivery side**: reproducibility, the inference service, the Streamlit demo, figures and SHAP, and the report draft. **Everything on your list can start today** using the existing Set B run (`artifacts/boosted-set-b-v1-lag0`). When Doğukan freezes the experiment (#2) and scores the holdout (#8), you rerun your finished code on the frozen outputs. Doğukan's side is in [his plan](TASKS_DOGUKAN.md) and the shared picture in the [project overview](PROJECT_OVERVIEW.md).

@@ -1,5 +1,7 @@
 # Multi-Source Flight Delay and Cancellation Prediction Using Machine Learning
 
+> **Early outline, replaced by `Presentation.pptx`.** Kept as a working note; its pending items are done.
+
 **CENG 480 · Doğukan Ogan and Oğuz Arda Orhan**
 
 Editable 13-slide skeleton, with references/backup. Confirm the instructor's slide-count, duration and format before rehearsal. A separate guideline was unavailable. Presenter division follows the team plans. Every development-results slide must say 2022 validation. Fill final placeholders only from approved Issue #8 archives.

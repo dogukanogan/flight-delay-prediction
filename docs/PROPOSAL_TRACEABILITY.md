@@ -1,5 +1,7 @@
 # Proposal-to-evidence checklist
 
+> **Historical working note.** Written during the project; it does not describe the final state. See the [README](../README.md).
+
 Technical update after PRs #33 and #34. This checklist follows Issue #15 and the repository study plan. Confirm the original proposal and instructor requirements at submission.
 
 **Status key:** Implemented (code and/or documented development run), Partial (outstanding evidence or deviation), Pending (final deliverable/review unavailable), Optional excluded (decision documented). Module paths such as data/, models/, evaluation/ and reporting/ are relative to src/flight_delay_prediction/. Bare documentation filenames are under docs/; other paths are repository-relative. See [frozen handoff](FROZEN_HANDOFF.md) for real archive evidence. Local bundles and rows are excluded from Git.
